@@ -23,7 +23,7 @@ behind them. Donations keep that enthusiasm going.
 |---|---|---|---|---|
 | **[Quad Primitives](QuadPrimitives/)** | `QuadSphere`, `QuadCylinder`, `QuadCapsule` and `QuadLens` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube, capsule kit, optical lens (focal length, convex / concave, round or rectangular) | 1.3.0 | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
 
-[![Quad Primitives](QuadPrimitives/images/hero_topology.png)](QuadPrimitives/)
+[![Quad Primitives: QuadSphere, QuadCapsule, QuadCylinder and QuadLens, all quads](QuadPrimitives/images/hero_all.png)](QuadPrimitives/)
 
 ---
 
