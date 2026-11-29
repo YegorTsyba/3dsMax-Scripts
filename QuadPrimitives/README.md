@@ -114,7 +114,10 @@ A cylinder with **quad-grid caps** instead of triangle fans, with chamfers and f
 
 ## QuadCapsule
 
-![QuadCapsule: full capsule, dome on a tube, half capsule with slice face, two domes, sphere](images/capsule_options.png)
+<table><tr>
+<td width="74%"><img src="images/capsule_options.png" alt="QuadCapsule: full capsule, dome on a tube, half capsule with slice face, two domes, sphere"></td>
+<td><img src="images/panel_quadcapsule.png" alt="QuadCapsule panel"></td>
+</tr></table>
 
 *Left to right: full capsule, no bottom dome, front half with the slice face, no middle, height 0 (sphere).*
 
@@ -179,6 +182,14 @@ spread over the outline; the edge is a quad wall.
   Material IDs: 1 = front, 2 = back, 3 = side wall, 4 = rim chamfer.
 - **Nothing breaks it:** surfaces that would cross, a radius smaller than the lens, a chamfer bigger than the edge,
   NaN, everything switched off and so on are adjusted, and the panel lists what was adjusted.
+
+<table><tr>
+<td align="center"><img src="images/panel_quadlens.png" alt="QuadLens panel: default lens with radii, depths, thickness and focal length in the info box"><br>
+<em>Default lens: the info box shows radii, depths, centre and edge thickness, focal length and diopters.</em></td>
+<td align="center"><img src="images/panel_quadlens_adjusted.png" alt="Two concave sides deeper than a 1 cm lens: both dips are limited and the panel says so"><br>
+<em>Two concave sides (R 20) on a 1 cm glasses lens would cut through the glass: both dips are limited, and the
+panel says so.</em></td>
+</tr></table>
 
 | Parameter | What it does |
 |---|---|

@@ -698,7 +698,7 @@ plugin simpleObject YT_QuadCapsule
         )
         group "Pivot"
         (
-            radiobuttons rdoPivot "" labels:#("Top end", "Top hemisphere centre", "Centre", "Bottom hemisphere centre", "Bottom end") columns:1 align:#left default:5
+            radiobuttons rdoPivot "" labels:#("Top end", "Top dome centre", "Centre", "Bottom dome centre", "Bottom end") columns:1 align:#left default:5
         )
         group "Surface"
         (

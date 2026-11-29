@@ -609,8 +609,8 @@ struct YT_QuadLensTool
                     local lowest = getEdgeLensLowest (if c1 < 0 then c1 * f else c1) (if c2 < 0 then c2 * f else c2) wallT rayMin rayMax
                     if lowest >= gap then lo = f else hi = f
                 )
-                if c1 < 0 do (c1 *= lo; append notes ("front dip limited by the thickness -> radius " + (getRadiusValueText c1)))
-                if c2 < 0 do (c2 *= lo; append notes ("back dip limited by the thickness -> radius " + (getRadiusValueText c2)))
+                if c1 < 0 do (c1 *= lo; append notes ("front dip > thickness -> radius " + (getRadiusValueText c1)))
+                if c2 < 0 do (c2 *= lo; append notes ("back dip > thickness -> radius " + (getRadiusValueText c2)))
             )
         )
         local t = thicknessValue
