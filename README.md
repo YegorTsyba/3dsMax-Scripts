@@ -5,6 +5,11 @@ Free MAXScript tools for **Autodesk 3ds Max**. I make them for my own production
 
 Pure MAXScript: no plugins, no DLLs, no .NET. Drag the script into a viewport and it runs.
 
+**Made for people and AI agents.** Every tool is designed to be used both by an artist in the panel and by an
+AI agent that drives 3ds Max through MAXScript. The goal is to give agents reliable, predictable building
+blocks: clear parameter names, declared types and units, the same name meaning the same thing in every tool,
+and no way to break the scene with bad input. Read the [design principles](PRINCIPLES.md).
+
 🎨 **Portfolio:** [artstation.com/yegortsyba](https://www.artstation.com/yegortsyba)  ·
 ♥ **[Support my work](DONATE.md)**
 
@@ -12,9 +17,9 @@ Pure MAXScript: no plugins, no DLLs, no .NET. Drag the script into a viewport an
 
 ## Tools
 
-| Tool | What it does | Version | 3ds Max |
-|---|---|---|---|
-| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere` and `QuadCylinder` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube | 1.0.0 | 2024+ |
+| Tool | What it does | Version | 3ds Max | Agent skill |
+|---|---|---|---|---|
+| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere` and `QuadCylinder` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube | 1.0.0 | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
 
 [![Quad Primitives](QuadPrimitives/images/hero_topology.png)](QuadPrimitives/)
 
@@ -28,6 +33,16 @@ Pure MAXScript: no plugins, no DLLs, no .NET. Drag the script into a viewport an
 3. Each tool's README says where to find it afterwards (a dialog, a toolbar category, or Create › Geometry › *YT_Tools*).
 
 Each action of a tool is one undo step (Ctrl+Z). Still, **save your scene before trying a new script.**
+
+## For AI agents
+
+Each tool has a skill in [`skills/`](skills/): a `SKILL.md` in the open Agent Skills format (Claude Code and
+other agents that read `SKILL.md`). It tells the agent when to use the tool, how to load it, every parameter
+with type, unit, range and default, and how to check the result.
+
+To install, copy the skill folder (for example `skills/yt-quad-primitives`) into your agent's skills folder,
+for Claude Code `~/.claude/skills/`. The agent also needs a way to run MAXScript in 3ds Max, such as an MCP bridge
+or `3dsmaxbatch.exe`.
 
 ## Found a bug or have an idea?
 

@@ -110,6 +110,9 @@ A cylinder with **quad-grid caps** instead of triangle fans, with chamfers and f
 
 ## From MAXScript
 
+For AI agents there is a ready skill with all parameters, types, units and checks:
+[`skills/yt-quad-primitives`](../skills/yt-quad-primitives/SKILL.md).
+
 ```maxscript
 YT_QuadSphere radius:50 segments:8 hemisphere:true uvBalance:0.5
 YT_QuadCylinder radius:10 height:30 sides:32 chamferTop:true chamferR:1 chamferSegs:3 semi:true
