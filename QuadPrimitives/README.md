@@ -11,6 +11,7 @@ DLLs. You create and edit them like the standard Sphere and Cylinder.
 | | |
 |---|---|
 | **Version** | 1.3.0 (2026-11-29) |
+| **Download** | **[QuadPrimitives_v1.3.0.zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.3.0/QuadPrimitives_v1.3.0.zip)** (all four scripts) |
 | **3ds Max** | 2024 and newer |
 | **Language** | pure MAXScript, no .NET / C# / Python |
 | **Where** | Create > Geometry > **YT_Tools** |
@@ -29,9 +30,10 @@ DLLs. You create and edit them like the standard Sphere and Cylinder.
 
 ## Install
 
-1. Drag the `.ms` files you need into a 3ds Max viewport, or run them with **Scripting > Run Script**.
+1. [Download the zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.3.0/QuadPrimitives_v1.3.0.zip) and unzip it, or download single `.ms` files from this folder.
+2. Drag the `.ms` files you need into a 3ds Max viewport, or run them with **Scripting > Run Script**.
    Each file works on its own.
-2. Open **Create > Geometry**, choose **YT_Tools** in the drop-down list and click **QuadSphere**, **QuadCylinder**,
+3. Open **Create > Geometry**, choose **YT_Tools** in the drop-down list and click **QuadSphere**, **QuadCylinder**,
    **QuadCapsule** or **QuadLens**.
 
 To load them on every start, copy the files to

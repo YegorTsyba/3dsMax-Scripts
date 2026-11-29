@@ -21,7 +21,7 @@ gratefully accepted and help its development.
 
 | Tool | What it does | Version | 3ds Max | Agent skill |
 |---|---|---|---|---|
-| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere`, `QuadCylinder`, `QuadCapsule` and `QuadLens` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube, capsule kit, optical lens (focal length, convex / concave, round or rectangular) | 1.3.0 | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
+| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere`, `QuadCylinder`, `QuadCapsule` and `QuadLens` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube, capsule kit, optical lens (focal length, convex / concave, round or rectangular) | 1.3.0 · [zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.3.0/QuadPrimitives_v1.3.0.zip) | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
 
 [![Quad Primitives: QuadSphere, QuadCapsule, QuadCylinder and QuadLens, all quads](QuadPrimitives/images/hero_all.png)](QuadPrimitives/)
 
@@ -29,7 +29,7 @@ gratefully accepted and help its development.
 
 ## How to install any script
 
-1. Download the ready zip from [Releases](https://github.com/YegorTsyba/3dsMax-Scripts/releases/latest),
+1. Download the tool's zip (the **zip** link in the table above or in the tool's README),
    or open the tool's folder and download the `.ms` file with the **Download raw file** button.
 2. Drag the `.ms` file into a 3ds Max viewport, or use **Scripting › Run Script**.
 3. Each tool's README says where to find it afterwards (a dialog, a toolbar category, or Create › Geometry › *YT_Tools*).
