@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 - 2026-11-29
+
+Parameter names now follow the shared glossary in [PRINCIPLES.md](../PRINCIPLES.md), so they read the same way
+for people, scripts and AI agents.
+
+- **Renamed** `QuadSphere.segments` -> `segs` (the same name as the native Sphere).
+- **Renamed** `QuadCylinder.chamferR` -> `chamferRadius`.
+- New panel footer: by YT, ArtStation, Donate. The category is `YT_Tools`.
+- Scenes saved with 1.0.0 objects: those two parameters come back at their defaults; set them again.
+
 ## 1.0.0 - 2026-11-24
 
 First release of both primitives.

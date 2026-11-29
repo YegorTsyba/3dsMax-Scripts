@@ -94,7 +94,7 @@ This is the shared glossary. New tools reuse these names before inventing new on
 ## 8. Verifiable
 
 - Each tool documents numbers that an agent can check after building: face counts
-  (QuadSphere: `6 x n²` quads, n = segments per cube edge), bounding box, pivot position, material IDs.
+  (QuadSphere: `6 x segs²` quads), bounding box, pivot position, material IDs.
 - Each tool has automated tests that run headless.
 
 ## 9. Documented for agents

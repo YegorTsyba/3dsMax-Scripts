@@ -10,7 +10,7 @@ them like the standard Sphere and Cylinder.
 
 | | |
 |---|---|
-| **Version** | 1.0.0 (2026-11-24) |
+| **Version** | 1.1.0 (2026-11-29) |
 | **3ds Max** | 2024 and newer |
 | **Language** | pure MAXScript, no .NET / C# / Python |
 | **Where** | Create > Geometry > **YT_Tools** |
@@ -114,8 +114,8 @@ For AI agents there is a ready skill with all parameters, types, units and check
 [`skills/yt-quad-primitives`](../skills/yt-quad-primitives/SKILL.md).
 
 ```maxscript
-YT_QuadSphere radius:50 segments:8 hemisphere:true uvBalance:0.5
-YT_QuadCylinder radius:10 height:30 sides:32 chamferTop:true chamferR:1 chamferSegs:3 semi:true
+YT_QuadSphere radius:50 segs:8 hemisphere:true uvBalance:0.5
+YT_QuadCylinder radius:10 height:30 sides:32 chamferTop:true chamferRadius:1 chamferSegs:3 semi:true
 ```
 
 Creating an object and changing a parameter are each one undo step (Ctrl+Z). Instances share their parameters.
@@ -132,7 +132,7 @@ UVs inside 0..1), instances, undo and the mesh cache.
 ```
 
 Each run writes a `.result.txt` file next to the test with `PASS` / `FAIL` lines and a `RESULT passed=N failed=N` summary.
-Last run on 3ds Max 2024: QuadSphere 33/33, QuadCylinder 25/25.
+Last run on 3ds Max 2027 (v1.1.0): QuadSphere 33/33, QuadCylinder 25/25.
 
 ## Author
 

@@ -1,5 +1,5 @@
 /*  ==========================================================================
-    QuadSphere - tests  v1.0.0  (2026-11-24)
+    QuadSphere - tests  v1.1.0  (2026-11-29)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -93,7 +93,7 @@ if YT_QuadSphereCore != undefined do
     local core = YT_QuadSphereCore
 
     -- math
-    yt_check "version is 1.0.0" (core.version == "1.0.0")
+    yt_check "version is 1.1.0" (core.version == "1.1.0")
     yt_check "getSign (-5) / 0 / 3" (core.getSign (-5) == -1 and core.getSign 0 == 0 and core.getSign 3 == 1)
     yt_check "bilinear corner s=1 t=1 is c11" ((core.getBilinearPoint [0, 0] [1, 0] [2, 3] [0, 1] 1.0 1.0) == [2, 3])
     yt_check "bilinear centre of unit square" ((core.getBilinearPoint [0, 0] [1, 0] [1, 1] [0, 1] 0.5 0.5) == [0.5, 0.5])
@@ -128,10 +128,10 @@ if YT_QuadSphereCore != undefined do
         yt_isCleanQuadMesh (YT_QuadSphere()) (6 * 8 * 8)))
 
     yt_runCase "hemisphere n=16 converts to clean quads" (fn _ = (
-        yt_isCleanQuadMesh (YT_QuadSphere radius:30 segments:16 hemisphere:true) (3 * 16 * 16)))
+        yt_isCleanQuadMesh (YT_QuadSphere radius:30 segs:16 hemisphere:true) (3 * 16 * 16)))
 
     yt_runCase "radius 25 puts every vertex at distance 25" (fn _ = (
-        local obj = YT_QuadSphere radius:25 segments:4
+        local obj = YT_QuadSphere radius:25 segs:4
         local allOnRadius = true
         for i = 1 to obj.mesh.numverts do if not yt_near (length (getVert obj.mesh i)) 25.0 do allOnRadius = false
         allOnRadius))
@@ -139,21 +139,21 @@ if YT_QuadSphereCore != undefined do
     -- guards
     yt_runCase "segments snap to even 2..64 through the parameter" (fn _ = (
         local obj = YT_QuadSphere()
-        local snapped = for value in #(5, 1, 0, -3, 999, 7, 64) collect (obj.segments = value; obj.segments)
+        local snapped = for value in #(5, 1, 0, -3, 999, 7, 64) collect (obj.segs = value; obj.segs)
         (with printAllElements on (snapped as string)) == "#(6, 2, 2, 2, 64, 8, 64)"))
 
     yt_runCase "radius 0 / negative / NaN / huge still build a mesh" (fn _ = (
-        local obj = YT_QuadSphere segments:4
+        local obj = YT_QuadSphere segs:4
         local builds = for value in #(0.0, -10.0, YT_NaN, YT_Infinity, 1e30) collect (obj.radius = value; obj.mesh.numfaces > 0)
         (findItem builds false) == 0))
 
     yt_runCase "uvBalance -5 / 5 / NaN still builds clean quads" (fn _ = (
-        local obj = YT_QuadSphere segments:4
+        local obj = YT_QuadSphere segs:4
         local results = for value in #(-5.0, 5.0, YT_NaN) collect (obj.uvBalance = value; yt_isCleanQuadMesh obj (6 * 16))
         (findItem results false) == 0))
 
     yt_runCase "instances share the parameters" (fn _ = (
-        local original = YT_QuadSphere radius:10 segments:4
+        local original = YT_QuadSphere radius:10 segs:4
         local twin = instance original
         original.radius = 20
         yt_near (length (getVert twin.mesh 1)) 20.0))
@@ -172,7 +172,7 @@ if YT_QuadSphereCore != undefined do
 
     yt_runCase "mesh cache stays bounded" (fn _ = (
         local obj = YT_QuadSphere()
-        for value = 2 to 40 by 2 do (obj.segments = value; obj.mesh.numfaces)
+        for value = 2 to 40 by 2 do (obj.segs = value; obj.mesh.numfaces)
         YT_QuadSphereCore.meshCache.count <= YT_QuadSphereCore.maxCachedMeshes))
 )
 

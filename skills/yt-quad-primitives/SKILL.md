@@ -27,8 +27,8 @@ All parameters are keyword arguments; omitted ones use the defaults below. Stand
 (`pos:`, `name:`, `wirecolor:`).
 
 ```maxscript
-s = YT_QuadSphere radius:50 segments:8 hemisphere:false uvBalance:0.5 pos:[0,0,0] name:"Ball"
-c = YT_QuadCylinder radius:10 height:30 sides:32 heightSegs:4 chamferTop:true chamferR:1 chamferSegs:3
+s = YT_QuadSphere radius:50 segs:8 hemisphere:false uvBalance:0.5 pos:[0,0,0] name:"Ball"
+c = YT_QuadCylinder radius:10 height:30 sides:32 heightSegs:4 chamferTop:true chamferRadius:1 chamferSegs:3
 ```
 
 Lengths are in **current system units** (check `units.SystemType`), exactly like the native Sphere/Cylinder.
@@ -41,7 +41,7 @@ To edit later, set the property: `c.height = 40`. To get an Editable Poly: `conv
 | Name | Type | Unit | Range | Default | Meaning |
 |---|---|---|---|---|---|
 | `radius` | worldUnits | system units | >= 0 | 1.0 | sphere radius |
-| `segments` | integer | count | 2..64, **even** | 8 | quads along one edge of the base cube; odd values snap to the next even value |
+| `segs` | integer | count | 2..64, **even** | 8 | quads along one edge of the base cube; odd values snap to the next even value |
 | `hemisphere` | boolean | | | false | keep only z >= 0, open at the equator |
 | `uvBalance` | float | ratio | 0..1 | 0.5 | 0 = straight UV grid lines, 1 = even texel density |
 | `smooth` | boolean | | | true | one smoothing group on all faces |
@@ -58,7 +58,7 @@ To edit later, set the property: `c.height = 40`. To get an Editable Poly: `conv
 | `capInset` | worldUnits | system units | >= 0 | 0.2 | ring between the cap edge and the cap grid; 0 = none |
 | `semi` | boolean | | | false | keep the front half (y <= 0), closed with a flat quad face |
 | `chamferTop`, `chamferBottom` | boolean | | | false | chamfer / fillet the top / bottom edge |
-| `chamferR` | worldUnits | system units | >= 0 | 0.1 | chamfer / fillet size |
+| `chamferRadius` | worldUnits | system units | >= 0 | 0.1 | chamfer / fillet size |
 | `chamferSegs` | integer | count | 1..64 | 3 | 1 = flat 45 degree chamfer, 2+ = rounded fillet |
 
 Material IDs (cylinder): 1 = top cap, 2 = bottom cap, 3 = wall, 4 = flat face of the semi-cylinder.
@@ -69,7 +69,7 @@ Smoothing groups are set automatically: hard edges stay sharp, fillets are smoot
 - **Read the parameters back.** Values that did not fit (odd segments, sides not a multiple of 8, a chamfer
   larger than the radius, an inset larger than the cap) are adjusted and written back.
   The adjusted value is what was built.
-- QuadSphere face count: `6 * segments^2` quads (hemisphere: `3 * segments^2`).
+- QuadSphere face count: `6 * segs^2` quads (hemisphere: `3 * segs^2`).
   Check with `getNumFaces (convertToPoly (copy s))` and delete the copy.
 - Bounding box: sphere `[-r,-r,-r]..[r,r,r]` (hemisphere z from 0); cylinder z from 0 to `height`, xy within `radius`.
 - After `convertToPoly`, every polygon has 4 vertices: `polyop.getFaceDeg obj i == 4`.
@@ -79,4 +79,4 @@ Smoothing groups are set automatically: hard edges stay sharp, fillets are smoot
 - MAXScript names are case-insensitive: `heightSegs` and `heightsegs` are the same parameter.
 - A saved scene with these objects needs the scripts loaded again when it is reopened (normal for scripted plugins).
 - Creation and every parameter change are one undo step each.
-- Do not use `segs` or `chamferRadius` here: in version 1.0.0 the names are `segments` and `chamferR`.
+- Version 1.1.0 renamed `segments` -> `segs` and `chamferR` -> `chamferRadius` (glossary names). Old names do not exist.

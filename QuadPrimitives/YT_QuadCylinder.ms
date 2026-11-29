@@ -1,5 +1,5 @@
-/*  ==========================================================================
-    QuadCylinder  v1.0.0  (2026-11-24)
+﻿/*  ==========================================================================
+    QuadCylinder  v1.1.0  (2026-11-29)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -183,7 +183,7 @@ struct YT_QuadCylinderLayout
 struct YT_QuadCylinderTool
 (
     toolName = "QuadCylinder",
-    version = "1.0.0",
+    version = "1.1.0",
     authorUrl = "https://www.artstation.com/yegortsyba",
     minSize = 1e-4,
     maxAbsValue = 1e9,
@@ -666,7 +666,7 @@ plugin simpleObject YT_QuadCylinder
         capBottom type:#boolean default:true ui:chkCapBottom
         capInset type:#worldUnits default:0.2 ui:spnInset
         semi type:#boolean default:false ui:chkSemi
-        chamferR type:#worldUnits default:0.1 ui:spnChamferRadius
+        chamferRadius type:#worldUnits default:0.1 ui:spnChamferRadius
         chamferSegs type:#integer default:3 ui:spnChamferSegs
         chamferTop type:#boolean default:false ui:chkChamferTop
         chamferBottom type:#boolean default:false ui:chkChamferBottom
@@ -681,7 +681,7 @@ plugin simpleObject YT_QuadCylinder
         )
     )
 
-    rollout params "QuadCylinder v1.0.0"
+    rollout params "QuadCylinder v1.1.0"
     (
         group "Size"
         (
@@ -710,7 +710,7 @@ plugin simpleObject YT_QuadCylinder
         edittext edtNotes "" height:70 readOnly:true labelOnTop:true
         hyperLink lnkAuthor "by YT" address:"https://github.com/YegorTsyba/3dsMax-Scripts" across:3 align:#left offset:[0,6] color:(color 150 150 150) hoverColor:(color 210 210 210) visitedColor:(color 150 150 150)
         hyperLink lnkArtStation "ArtStation" address:"https://www.artstation.com/yegortsyba" align:#center offset:[0,6] color:(color 90 170 255) hoverColor:(color 150 205 255) visitedColor:(color 90 170 255)
-        hyperLink lnkDonate ((bit.intAsChar 0x2665) + " Donate") address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
+        hyperLink lnkDonate "♥ Donate" address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
 
         fn getWrappedLines noteText maxChars =
         (
@@ -743,7 +743,7 @@ plugin simpleObject YT_QuadCylinder
     on buildMesh do
     (
         local result = try (YT_QuadCylinderCore.buildCylinderMesh radius height sides heightSegs capTop capBottom \
-                capInset semi chamferR chamferSegs chamferTop chamferBottom) \
+                capInset semi chamferRadius chamferSegs chamferTop chamferBottom) \
             catch (YT_QuadCylinderCore.lastError = getCurrentException(); #(trimesh(), #("Unexpected error: " + YT_QuadCylinderCore.lastError)))
         adjustNotes = result[2]
         mesh = result[1]

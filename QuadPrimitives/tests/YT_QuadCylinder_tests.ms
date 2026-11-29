@@ -1,5 +1,5 @@
 /*  ==========================================================================
-    QuadCylinder - tests  v1.0.0  (2026-11-24)
+    QuadCylinder - tests  v1.1.0  (2026-11-29)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -93,7 +93,7 @@ if YT_QuadCylinderCore != undefined do
     local core = YT_QuadCylinderCore
 
     -- math
-    yt_check "version is 1.0.0" (core.version == "1.0.0")
+    yt_check "version is 1.1.0" (core.version == "1.1.0")
     yt_check "sides snap: 13 -> 16, 1 -> 8, -5 -> 8, 2000 -> 1024, 20 -> 24" \
         (core.getSnappedSides 13 == 16 and core.getSnappedSides 1 == 8 and core.getSnappedSides (-5) == 8 \
          and core.getSnappedSides 2000 == 1024 and core.getSnappedSides 20 == 24)
@@ -130,7 +130,7 @@ if YT_QuadCylinderCore != undefined do
         yt_isCleanQuadMesh (YT_QuadCylinder())))
 
     yt_runCase "semi-cylinder with fillets and inset converts to clean quads" (fn _ = (
-        yt_isCleanQuadMesh (YT_QuadCylinder radius:10 height:30 sides:32 semi:true chamferTop:true chamferBottom:true chamferR:2 capInset:2)))
+        yt_isCleanQuadMesh (YT_QuadCylinder radius:10 height:30 sides:32 semi:true chamferTop:true chamferBottom:true chamferRadius:2 capInset:2)))
 
     yt_runCase "open tube converts to clean quads" (fn _ = (
         yt_isCleanQuadMesh (YT_QuadCylinder capTop:false capBottom:false)))
@@ -161,7 +161,7 @@ if YT_QuadCylinderCore != undefined do
         obj.radius = 0
         obj.height = 0
         obj.chamferTop = true
-        obj.chamferR = 1e6
+        obj.chamferRadius = 1e6
         obj.capInset = -5
         yt_isCleanQuadMesh obj))
 
@@ -171,14 +171,14 @@ if YT_QuadCylinderCore != undefined do
         (
             obj.radius = value
             obj.height = value
-            obj.chamferR = value
+            obj.chamferRadius = value
             obj.capInset = value
             obj.mesh.numfaces > 0
         )
         (findItem builds false) == 0))
 
     yt_runCase "notes list what was adjusted" (fn _ = (
-        local obj = YT_QuadCylinder radius:1 height:2 chamferTop:true chamferR:50
+        local obj = YT_QuadCylinder radius:1 height:2 chamferTop:true chamferRadius:50
         obj.mesh.numfaces
         YT_QuadCylinderCore.lastNotes.count > 0))
 

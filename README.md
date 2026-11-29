@@ -19,7 +19,7 @@ and no way to break the scene with bad input. Read the [design principles](PRINC
 
 | Tool | What it does | Version | 3ds Max | Agent skill |
 |---|---|---|---|---|
-| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere` and `QuadCylinder` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube | 1.0.0 | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
+| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere` and `QuadCylinder` scripted primitives: all quads, ready UVs, chamfers and fillets, hemisphere, semi-cylinder, tube | 1.1.0 | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
 
 [![Quad Primitives](QuadPrimitives/images/hero_topology.png)](QuadPrimitives/)
 

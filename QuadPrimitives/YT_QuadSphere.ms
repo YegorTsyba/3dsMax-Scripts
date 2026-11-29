@@ -1,5 +1,5 @@
-/*  ==========================================================================
-    QuadSphere  v1.0.0  (2026-11-24)
+﻿/*  ==========================================================================
+    QuadSphere  v1.1.0  (2026-11-29)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -18,7 +18,7 @@
         QuadSphere: click the centre, drag the radius.
         To have it on every start, copy the file to
         %LOCALAPPDATA%\Autodesk\3dsMax\<version> - 64bit\ENU\scripts\startup\
-        From a script: YT_QuadSphere radius:50 segments:8 hemisphere:true
+        From a script: YT_QuadSphere radius:50 segs:8 hemisphere:true
 
     Compatibility: 3ds Max 2024 and newer
 
@@ -39,7 +39,7 @@ global YT_QuadSphereCore
 struct YT_QuadSphereTool
 (
     toolName = "QuadSphere",
-    version = "1.0.0",
+    version = "1.1.0",
     authorUrl = "https://www.artstation.com/yegortsyba",
     maxSegments = 64,
     defaultSegments = 8,
@@ -304,12 +304,12 @@ plugin simpleObject YT_QuadSphere
     parameters main rollout:params
     (
         radius type:#worldUnits default:1.0 ui:spnRadius
-        segments type:#integer default:8 ui:spnSegments
+        segs type:#integer default:8 ui:spnSegments
         hemisphere type:#boolean default:false ui:chkHemisphere
         uvBalance type:#float default:0.5 ui:spnBalance
         smooth type:#boolean default:true ui:chkSmooth
 
-        on segments set value do
+        on segs set value do
         (
             if not isFixingSegments do
             (
@@ -317,14 +317,14 @@ plugin simpleObject YT_QuadSphere
                 if evenSegments != value do
                 (
                     isFixingSegments = true
-                    segments = evenSegments
+                    segs = evenSegments
                     isFixingSegments = false
                 )
             )
         )
     )
 
-    rollout params "QuadSphere v1.0.0"
+    rollout params "QuadSphere v1.1.0"
     (
         spinner spnRadius "Radius:" type:#worldunits range:[0, 1e9, 1.0]
         spinner spnSegments "Segments:" type:#integer range:[2, 64, 8] scale:2
@@ -336,11 +336,11 @@ plugin simpleObject YT_QuadSphere
         label lblQuadCount "" align:#left
         hyperLink lnkAuthor "by YT" address:"https://github.com/YegorTsyba/3dsMax-Scripts" across:3 align:#left offset:[0,6] color:(color 150 150 150) hoverColor:(color 210 210 210) visitedColor:(color 150 150 150)
         hyperLink lnkArtStation "ArtStation" address:"https://www.artstation.com/yegortsyba" align:#center offset:[0,6] color:(color 90 170 255) hoverColor:(color 150 205 255) visitedColor:(color 90 170 255)
-        hyperLink lnkDonate ((bit.intAsChar 0x2665) + " Donate") address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
+        hyperLink lnkDonate "♥ Donate" address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
 
         fn showQuadCount =
         (
-            local count = if hemisphere then 3 * segments * segments else 6 * segments * segments
+            local count = if hemisphere then 3 * segs * segs else 6 * segs * segs
             lblQuadCount.text = "Quads: " + (count as string)
         )
         on params open do showQuadCount()
@@ -350,7 +350,7 @@ plugin simpleObject YT_QuadSphere
 
     on buildMesh do
     (
-        mesh = try (YT_QuadSphereCore.buildSphereMesh radius segments hemisphere uvBalance smooth)
+        mesh = try (YT_QuadSphereCore.buildSphereMesh radius segs hemisphere uvBalance smooth)
                catch (YT_QuadSphereCore.lastError = getCurrentException(); trimesh())
     )
 
