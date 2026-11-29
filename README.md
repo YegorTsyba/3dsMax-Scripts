@@ -29,8 +29,8 @@ gratefully accepted and help its development.
 
 ## How to install any script
 
-1. Open the tool's folder and download the `.ms` file. Use the **Download raw file** button,
-   or **Code › Download ZIP** to get the whole repository.
+1. Download the ready zip from [Releases](https://github.com/YegorTsyba/3dsMax-Scripts/releases/latest),
+   or open the tool's folder and download the `.ms` file with the **Download raw file** button.
 2. Drag the `.ms` file into a 3ds Max viewport, or use **Scripting › Run Script**.
 3. Each tool's README says where to find it afterwards (a dialog, a toolbar category, or Create › Geometry › *YT_Tools*).
 
