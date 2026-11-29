@@ -1,7 +1,15 @@
 # ♥ Support my work
 
-All scripts in this repository are free. If one of them saved you an hour of clicking,
-you can buy me a coffee in crypto. Any amount helps me keep making and updating these tools.
+These tools are made on pure enthusiasm. There is no studio, sponsor or paywall behind them:
+just me, 3ds Max and my own evenings.
+
+Donations are what keeps that enthusiasm going. They pay for the hours that go into new tools,
+fixes for new 3ds Max versions, tests and documentation. Even a small amount is a real signal
+that this work is worth continuing.
+
+If a tool saved you an hour of clicking, consider giving a small part of that hour back.
+
+Can't donate? ⭐ Star the repository or share a link with a colleague. That helps too.
 
 Thank you! 🙏
 

@@ -10,8 +10,10 @@ AI agent that drives 3ds Max through MAXScript. The goal is to give agents relia
 blocks: clear parameter names, declared types and units, the same name meaning the same thing in every tool,
 and no way to break the scene with bad input. Read the [design principles](PRINCIPLES.md).
 
-🎨 **Portfolio:** [artstation.com/yegortsyba](https://www.artstation.com/yegortsyba)  ·
-♥ **[Support my work](DONATE.md)**
+🎨 **Portfolio:** [artstation.com/yegortsyba](https://www.artstation.com/yegortsyba)
+
+♥ **[Support my work](DONATE.md).** These tools are free and made on pure enthusiasm, with no studio or sponsor
+behind them. Donations keep that enthusiasm going.
 
 ---
 

@@ -108,7 +108,7 @@ A cylinder with **quad-grid caps** instead of triangle fans, with chamfers and f
 
 ![QuadCylinder UV layout: wall, top cap, bottom cap and flat face islands](images/uv_quadcylinder.png)
 
-*Island colours: wall (dark), top cap (orange), bottom cap (blue), flat face (green).*
+*Island colours: wall (steel blue), top cap (light), bottom cap (cyan), flat face (blue).*
 
 ---
 
@@ -169,13 +169,13 @@ spread over the outline; the edge is a quad wall.
   other surface. Changing one side never moves the wall or the other side.
   Thickness at the centre is available too, for optical work.
 
-  ![Thickness at the edge: only the front gets stronger, the wall (orange) stays](images/lens_wall_fixed.png)
+  ![Thickness at the edge: only the front gets stronger, the wall (highlighted) stays](images/lens_wall_fixed.png)
 
 - **Outline:** circle, ellipse or rectangle with width, height and corner radius (glasses, cropped objective lenses).
   The surfaces stay true spheres, so the wall of a rectangular lens changes height along the rim, as on real glasses.
 - **Rim chamfer:** flat chamfer or round on the front and / or back rim, with its own material ID.
 
-  ![Rim chamfer (orange): round, flat on a biconcave lens, front only, flat on a sharp rectangle](images/lens_chamfer.png)
+  ![Rim chamfer (highlighted): round, flat on a biconcave lens, front only, flat on a sharp rectangle](images/lens_chamfer.png)
 
 - **Knife edge:** a round lens with edge thickness 0 closes into one welded rim without a wall.
 - **UVs without unwrapping:** front, back and wall islands packed into 0..1 with even texel density.
@@ -244,7 +244,8 @@ Please share this link rather than re-uploading the scripts.
 
 ## Support
 
-If these primitives save you time, you can [buy me a coffee in crypto ♥](../DONATE.md).
+These primitives are free and made on pure enthusiasm. If they save you time,
+[a small donation ♥](../DONATE.md) keeps that enthusiasm going.
 
 ## License
 
