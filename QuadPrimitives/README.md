@@ -244,8 +244,8 @@ Please share this link rather than re-uploading the scripts.
 
 ## Support
 
-These primitives are free and made on pure enthusiasm. If they save you time,
-[a small donation ♥](../DONATE.md) keeps that enthusiasm going.
+The primitives are free. If they are useful to you, [donations ♥](../DONATE.md) are gratefully accepted
+and help the development of new tools.
 
 ## License
 

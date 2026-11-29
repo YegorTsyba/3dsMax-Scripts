@@ -12,8 +12,8 @@ and no way to break the scene with bad input. Read the [design principles](PRINC
 
 🎨 **Portfolio:** [artstation.com/yegortsyba](https://www.artstation.com/yegortsyba)
 
-♥ **[Support my work](DONATE.md).** These tools are free and made on pure enthusiasm, with no studio or sponsor
-behind them. Donations keep that enthusiasm going.
+♥ **[Support the project](DONATE.md).** An independent project: the tools are free, and donations are
+gratefully accepted and help its development.
 
 ---
 
