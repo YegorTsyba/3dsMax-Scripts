@@ -38,7 +38,3 @@ and the text from the MAXScript Listener (F11) if there was an error.
 
 Free for personal and commercial use. Please don't re-upload the scripts; share a link to this page instead.
 Provided "as is", without warranty. Full text: [LICENSE.md](LICENSE.md).
-
----
-
-<sub>Every tool has a small footer: **by YT · ArtStation · ♥ Donate**. No pop-ups, no nag screens.</sub>
