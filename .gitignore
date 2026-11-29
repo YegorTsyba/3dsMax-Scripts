@@ -1,0 +1,81 @@
+# --- Local config / secrets ---
+config.local.*
+*.local.json
+.env
+*.key
+*token*.txt
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+python_embeded/
+python_embedded/
+*.egg-info/
+build/
+dist/
+
+# --- Heavy 3D data (keep only small test assets via explicit `git add -f`) ---
+*.obj
+*.fbx
+*.glb
+*.gltf
+*.abc
+*.usd
+*.usdc
+*.usdz
+*.ply
+*.stl
+*.max
+*.zpr
+*.ztl
+*.blend
+*.blend1
+*.spp
+*.tbscene
+*.mtl
+
+# Houdini caches/backups (.hip files themselves ARE tracked)
+backup/
+*.bgeo
+*.bgeo.sc
+*.sim
+*.hip.bak
+
+# --- Textures / renders / video ---
+*.exr
+*.tif
+*.tiff
+*.tga
+*.psd
+*.hdr
+*.mp4
+*.mov
+renders/
+output/
+outputs/
+
+# --- AI models / weights ---
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.bin
+models/
+
+# --- Archives ---
+*.zip
+*.7z
+*.rar
+
+# --- OS / editors ---
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log

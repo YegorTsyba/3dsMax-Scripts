@@ -1,0 +1,14 @@
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ms  text eol=crlf
+*.mcr text eol=crlf
+*.py  text eol=lf
+*.md  text eol=lf
+*.hip binary
+*.hda binary
+*.sbs binary
+*.sbsar binary
+*.png binary
+*.jpg binary
+*.gif binary
