@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 - 2026-11-29
+
+- **New: QuadLens.** An all-quad optical lens built like a construction kit:
+  - front, back and side wall each on / off; each surface convex, flat or concave;
+  - curvature set by radius, depth (sag), focal length or diopters (thick lens, IOR, bend);
+  - circle, ellipse or rounded rectangle outline;
+  - thickness at the edge (default: the wall and the pivot stay fixed, the surfaces bulge out of it) or at the centre;
+  - optional rim chamfer or round (`chamferRadius`, `chamferSegs`, `chamferFront`, `chamferBack`);
+  - knife edge, UV islands, material IDs 1..4.
+
+## 1.2.0 - 2026-11-29
+
+- **New: QuadCapsule.** QuadSphere hemispheres plus a straight quad wall; top, middle, bottom, front half and back
+  half each on / off, flat slice face for a half capsule, height 0 = sphere, pivot in 5 places (`pivotMode`).
+
 ## 1.1.0 - 2026-11-29
 
 Parameter names now follow the shared glossary in [PRINCIPLES.md](../PRINCIPLES.md), so they read the same way

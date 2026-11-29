@@ -68,6 +68,10 @@ This is the shared glossary. New tools reuse these names before inventing new on
 | `chamferTop`, `chamferBottom` | boolean | chamfer / fillet the top / bottom edge |
 | `chamferRadius` | worldUnits | size of the chamfer / fillet |
 | `chamferSegs` | integer | 1 = flat chamfer, 2+ = rounded fillet |
+| `chamferFront`, `chamferBack` | boolean | chamfer / fillet the front (+Z) / back (-Z) rim of a lens-like object |
+| `cornerRadius` | worldUnits | rounding of the corners of a rectangular outline; 0 = sharp |
+| `thickness` | worldUnits | wall or body thickness, measured where the tool says |
+| `pivotMode` | integer | where the pivot sits (the node property `pivot` is taken by 3ds Max) |
 | `hemisphere` | boolean | keep only the upper half (z >= 0) |
 | `semi` | boolean | keep only the front half (y <= 0) and close it with a flat face |
 | `smooth` | boolean | apply smoothing groups |

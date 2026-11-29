@@ -1,8 +1,8 @@
 # Quad Primitives for 3ds Max
 
-**QuadSphere** and **QuadCylinder**: two parametric primitives that are made of quads only and come with ready UVs.
-They are plain MAXScript scripted objects, so there are no plugins to install and no DLLs. You create and edit
-them like the standard Sphere and Cylinder.
+**QuadSphere**, **QuadCylinder**, **QuadCapsule** and **QuadLens**: parametric primitives that are made of quads
+only and come with ready UVs. They are plain MAXScript scripted objects, so there are no plugins to install and no
+DLLs. You create and edit them like the standard Sphere and Cylinder.
 
 ![QuadSphere, hemisphere, QuadCylinder with fillets, semi-cylinder and open tube](images/hero_topology.png)
 
@@ -10,7 +10,7 @@ them like the standard Sphere and Cylinder.
 
 | | |
 |---|---|
-| **Version** | 1.1.0 (2026-11-29) |
+| **Version** | 1.3.0 (2026-11-29) |
 | **3ds Max** | 2024 and newer |
 | **Language** | pure MAXScript, no .NET / C# / Python |
 | **Where** | Create > Geometry > **YT_Tools** |
@@ -22,15 +22,19 @@ them like the standard Sphere and Cylinder.
 |---|---|
 | [`YT_QuadSphere.ms`](YT_QuadSphere.ms) | QuadSphere primitive (sphere / hemisphere) |
 | [`YT_QuadCylinder.ms`](YT_QuadCylinder.ms) | QuadCylinder primitive (cylinder / semi-cylinder / tube, chamfers, fillets) |
-| [`tests/`](tests/) | headless tests for both scripts (3dsmaxbatch) |
+| [`YT_QuadCapsule.ms`](YT_QuadCapsule.ms) | QuadCapsule primitive (capsule kit: domes, tube, halves, slice face) |
+| [`YT_QuadLens.ms`](YT_QuadLens.ms) | QuadLens primitive (optical lens kit: convex / concave sides, focal length, round or rectangular outline) |
+| [`tests/`](tests/) | headless tests for every script (3dsmaxbatch) |
 | [`CHANGELOG.md`](CHANGELOG.md) | version history |
 
 ## Install
 
-1. Drag `YT_QuadSphere.ms` and `YT_QuadCylinder.ms` into a 3ds Max viewport, or run them with **Scripting > Run Script**.
-2. Open **Create > Geometry**, choose **YT_Tools** in the drop-down list and click **QuadSphere** or **QuadCylinder**.
+1. Drag the `.ms` files you need into a 3ds Max viewport, or run them with **Scripting > Run Script**.
+   Each file works on its own.
+2. Open **Create > Geometry**, choose **YT_Tools** in the drop-down list and click **QuadSphere**, **QuadCylinder**,
+   **QuadCapsule** or **QuadLens**.
 
-To load them on every start, copy both files to
+To load them on every start, copy the files to
 `%LOCALAPPDATA%\Autodesk\3dsMax\<version> - 64bit\ENU\scripts\startup\`.
 
 Scenes that contain these objects need the scripts loaded too, the same as any scripted plugin.
@@ -108,6 +112,88 @@ A cylinder with **quad-grid caps** instead of triangle fans, with chamfers and f
 
 ---
 
+## QuadCapsule
+
+![QuadCapsule: full capsule, dome on a tube, half capsule with slice face, two domes, sphere](images/capsule_options.png)
+
+*Left to right: full capsule, no bottom dome, front half with the slice face, no middle, height 0 (sphere).*
+
+A capsule that works like a construction kit: the ends are QuadSphere hemispheres (no triangle poles), the middle
+is a straight quad wall, and every part can be switched on or off.
+
+- **Create:** click the centre, drag the radius, click, move the mouse for the height of the middle part, click.
+- **Parts, each on / off:** top hemisphere, middle, bottom hemisphere, front half (y <= 0), back half (y >= 0).
+  A dome, an open tube with one round end, two separate domes, a half capsule: all from one object.
+- **Slice face:** with one half only, the cut is closed with a flat quad grid (can be switched off).
+- **Height 0** joins the hemispheres into a closed QuadSphere. The equator matches the wall exactly, so the whole
+  capsule is one welded quad mesh.
+- **Pivot in 5 places:** top end, top hemisphere centre, centre, bottom hemisphere centre, bottom end.
+  The hemisphere centres are fixed points: switching parts off never moves the remaining parts.
+- **UVs without unwrapping:** wall, top, bottom and slice islands packed into 0..1 with even texel density.
+  Material IDs: 1 = top hemisphere, 2 = bottom hemisphere, 3 = middle wall, 4 = slice face.
+
+| Parameter | What it does |
+|---|---|
+| Radius, Height | radius of the domes and the wall; height = length of the straight middle (0 = sphere) |
+| Sides, Height segs | segments around (multiple of 8), rows on the middle wall |
+| Top hemisphere / Middle / Bottom hemisphere | build the top dome, the middle wall, the bottom dome |
+| Front half / Back half | y <= 0 / y >= 0 |
+| Close slice (one half) | close the cut of a half capsule with a flat quad face |
+| UV balance | hemisphere UVs, as in QuadSphere |
+| Pivot | 1 top end, 2 top hemisphere centre, 3 centre, 4 bottom hemisphere centre, 5 bottom end |
+
+---
+
+## QuadLens
+
+![QuadLens: biconvex, meniscus, biconcave, glasses lens with a chamfer, ellipse, knife edge](images/lens_options.png)
+
+*Left to right: biconvex, meniscus, biconcave, glasses lens (rounded rectangle) with a rim chamfer, ellipse,
+knife-edge lens.*
+
+An optical lens made of quads, built like a construction kit. Each face uses the hemisphere layout of QuadCapsule,
+spread over the outline; the edge is a quad wall.
+
+- **Create:** click the centre, drag the size. Thickness and curvature follow the size, so a new lens always looks
+  like a lens.
+- **Parts, each on / off:** front surface (+Z), back surface (-Z), side wall (often hidden inside a frame).
+- **Each surface convex, flat or concave:** biconvex, biconcave, plano, meniscus, all from one object.
+- **Four ways to set the curvature:** radius of curvature, depth (sag), focal length, or optical power in diopters
+  (thick lens formula with IOR and bend; scene units are converted). The panel shows the resulting radii, depths,
+  centre and edge thickness and the focal length.
+- **The wall stays where it is.** By default the thickness is set at the edge: the side wall and the pivot do not
+  move. A stronger convex side only bulges further out, a concave side dips into the glass, never deeper than the
+  other surface. Changing one side never moves the wall or the other side.
+  Thickness at the centre is available too, for optical work.
+
+  ![Thickness at the edge: only the front gets stronger, the wall (orange) stays](images/lens_wall_fixed.png)
+
+- **Outline:** circle, ellipse or rectangle with width, height and corner radius (glasses, cropped objective lenses).
+  The surfaces stay true spheres, so the wall of a rectangular lens changes height along the rim, as on real glasses.
+- **Rim chamfer:** flat chamfer or round on the front and / or back rim, with its own material ID.
+
+  ![Rim chamfer (orange): round, flat on a biconcave lens, front only, flat on a sharp rectangle](images/lens_chamfer.png)
+
+- **Knife edge:** a round lens with edge thickness 0 closes into one welded rim without a wall.
+- **UVs without unwrapping:** front, back and wall islands packed into 0..1 with even texel density.
+  Material IDs: 1 = front, 2 = back, 3 = side wall, 4 = rim chamfer.
+- **Nothing breaks it:** surfaces that would cross, a radius smaller than the lens, a chamfer bigger than the edge,
+  NaN, everything switched off and so on are adjusted, and the panel lists what was adjusted.
+
+| Parameter | What it does |
+|---|---|
+| Outline: Circle / Ellipse / Rectangle | shape seen along the optical axis; Radius, or Width, Height and Corner radius |
+| Sides | segments around the rim, a multiple of 8 |
+| Thickness at: edge / centre | edge (default): the wall is fixed, pivot in its middle; centre: the axis is fixed |
+| Thickness | lens thickness at that place |
+| Set by | radius of curvature, depth (sag), focal length, optical power (D) |
+| Front / Back surface | on / off, convex / flat / concave, radius or depth |
+| Focal length, Power, IOR, Bend | focal modes; bend -1 = flat front, 0 = equal, 1 = flat back, > 1 = meniscus |
+| Side wall, Segments | wall on / off and its rows |
+| Rim chamfer: Radius, Segments, Front, Back | 0 = sharp rim; 1 segment = flat chamfer, 2+ = round |
+
+---
+
 ## From MAXScript
 
 For AI agents there is a ready skill with all parameters, types, units and checks:
@@ -116,23 +202,29 @@ For AI agents there is a ready skill with all parameters, types, units and check
 ```maxscript
 YT_QuadSphere radius:50 segs:8 hemisphere:true uvBalance:0.5
 YT_QuadCylinder radius:10 height:30 sides:32 chamferTop:true chamferRadius:1 chamferSegs:3 semi:true
+YT_QuadCapsule radius:10 height:30 sides:32 heightSegs:6 backHalf:false hemisphereBottom:false pivotMode:3
+YT_QuadLens radius:20 frontRadius:60 backType:3 backRadius:90 thickness:3
+YT_QuadLens outline:3 width:52 height:36 cornerRadius:10 curveMode:4 diopters:-2.5 thickness:1 chamferRadius:0.3
 ```
 
 Creating an object and changing a parameter are each one undo step (Ctrl+Z). Instances share their parameters.
 
 ## Tests
 
-Both scripts have automated tests that run in headless 3ds Max (`3dsmaxbatch.exe`). They cover the math, the
+Every script has automated tests that run in headless 3ds Max (`3dsmaxbatch.exe`). They cover the math, the
 parameter guards (NaN, infinity, huge and negative values), conversion to Editable Poly (quads only, finite vertices,
-UVs inside 0..1), instances, undo and the mesh cache.
+UVs inside 0..1), closed meshes and outward normals, instances, undo and the mesh cache. The QuadLens tests also
+check the optics (thick lens focal length, diopters), analytic volumes and 243 shape combinations for folds.
 
 ```
 3dsmaxbatch.exe tests\YT_QuadSphere_tests.ms
 3dsmaxbatch.exe tests\YT_QuadCylinder_tests.ms
+3dsmaxbatch.exe tests\YT_QuadCapsule_tests.ms
+3dsmaxbatch.exe tests\YT_QuadLens_tests.ms
 ```
 
 Each run writes a `.result.txt` file next to the test with `PASS` / `FAIL` lines and a `RESULT passed=N failed=N` summary.
-Last run on 3ds Max 2027 (v1.1.0): QuadSphere 33/33, QuadCylinder 25/25.
+Last run on 3ds Max 2027 (v1.3.0): QuadSphere 33/33, QuadCylinder 25/25, QuadCapsule 33/33, QuadLens 52/52.
 
 ## Author
 
