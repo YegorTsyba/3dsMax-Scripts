@@ -67,11 +67,17 @@ This is the shared glossary. New tools reuse these names before inventing new on
 | `capInset` | worldUnits | width of the ring between a cap edge and its inner grid |
 | `chamferTop`, `chamferBottom` | boolean | chamfer / fillet the top / bottom edge |
 | `chamferRadius` | worldUnits | size of the chamfer / fillet |
-| `chamferSegs` | integer | 1 = flat chamfer, 2+ = rounded fillet |
+| `chamferSegs` | integer | counted like the Chamfer modifier: 0 = one flat segment, n = n + 1 rounded segments |
 | `chamferFront`, `chamferBack` | boolean | chamfer / fillet the front (+Z) / back (-Z) rim of a lens-like object |
 | `cornerRadius` | worldUnits | rounding of the corners of a rectangular outline; 0 = sharp |
+| `cornerSegs` | integer | segments of one rounded corner (even) |
+| `cube` | boolean | width, length, height (and their segments) stay equal |
+| `supportLoops` | boolean | add support edge loops for subdivision next to every hard edge (section 12) |
+| `loopInset` | worldUnits | distance of a support loop from its hard edge |
+| `matIds` | boolean | assign material IDs by part; off = every face gets ID 1 (section 14) |
+| `matIdTop`, `matIdBottom`, `matIdWall`, `matIdSlice`, `matIdChamfer`, `matIdCorner` | integer 1..65535 | material ID of that part (section 14) |
 | `thickness` | worldUnits | wall or body thickness, measured where the tool says |
-| `pivotMode` | integer | where the pivot sits (the node property `pivot` is taken by 3ds Max) |
+| `pivotMode` | integer | where the pivot sits: 1 bottom, 2 centre, 3 top, 4+ per tool (section 13; the node property `pivot` is taken by 3ds Max) |
 | `hemisphere` | boolean | keep only the upper half (z >= 0) |
 | `semi` | boolean | keep only the front half (y <= 0) and close it with a flat face |
 | `smooth` | boolean | apply smoothing groups |
@@ -81,10 +87,10 @@ This is the shared glossary. New tools reuse these names before inventing new on
 ## 6. Geometry conventions
 
 - **Z is up.** Objects are built in local space and placed by their pivot.
-- **The pivot is documented for each tool:** centre for symmetric objects (sphere), bottom centre for objects
-  that stand on the ground (cylinder, box).
+- **The pivot is chosen with `pivotMode`** (section 13). Default: centre for symmetric objects (sphere),
+  bottom centre for objects that stand on the ground (cylinder, box, capsule).
 - **UVs** are generated on map channel 1, inside 0..1, with no overlaps unless stated.
-- **Material IDs** are fixed and documented (for example: 1 = top cap, 2 = bottom cap, 3 = wall).
+- **Material IDs** follow one shared pattern in every tool (section 14).
 - Meshes are clean: no degenerate faces, no NaN vertices, quads wherever the tool promises quads.
 
 ## 7. Scriptable first, headless-safe
@@ -112,3 +118,81 @@ This is the shared glossary. New tools reuse these names before inventing new on
 
 - Pure MAXScript: no plugins, DLLs or .NET, so the tools work in any recent 3ds Max and an agent can read the source.
 - One tool does one job well.
+
+## 11. Panel layout
+
+The Modify panel must stay short. Parameters are grouped into **rollouts**, in this order, and every tool uses
+the same rollout names for the same things:
+
+| Rollout | Open by default | Holds |
+|---|---|---|
+| `<Tool> v<version>` | yes | size, segments, shape switches; author links at the bottom |
+| `Parts` / `Caps` | yes | which parts exist (caps, halves, surfaces) |
+| `Chamfer` | yes | `chamferRadius`, `chamferSegs`, on / off per edge |
+| `Support loops` | no | `supportLoops`, `loopInset` |
+| `Pivot` | no | `pivotMode` |
+| `Surface` | no | UV and smoothing options |
+| `Material IDs` | no | section 14 |
+| `Notes` | no, always last | the auto-adjusted list (below) |
+
+A tool leaves out the rollouts it has nothing for. Rare or advanced options go into a closed rollout,
+never at the end of a long open one.
+
+Each rollout has its own parameter block. **Moving a parameter to another block resets its value in scenes saved
+with the old version** (3ds Max matches saved values by block). So a parameter changes block only together with a
+plugin `version:` bump and a line in the CHANGELOG.
+
+**Controls that do nothing in the current state are disabled (greyed out), not hidden.** Examples: the chamfer
+controls of a full QuadSphere; `chamferSegs` while `chamferRadius` is 0; `loopInset` while `supportLoops` is off;
+the material ID spinners while `matIds` is off; the ID spinner of a part that is not built. The state updates
+as soon as a parameter changes.
+
+**The Notes rollout** is closed by default and always the last one. It shows `Auto-adjusted: <count>` and the
+list of values that were adjusted (section 2), wrapped to the panel width. The same list is available to scripts
+as `<Tool>Core.lastNotes` (for example `YT_QuadBoxCore.lastNotes`).
+
+## 12. Support loops
+
+Tools with hard edges offer support loops, the way the Chamfer modifier does for subdivision:
+
+- `supportLoops` (boolean, default off) and `loopInset` (worldUnits): one extra edge loop on **each side of every
+  hard edge**, `loopInset` away from it: the rim of a cap, both borders of a chamfer, the border of a flat slice
+  face, both sides of the place where a rounded corner meets a straight wall.
+- Loops are real geometry rings, so the mesh stays all quads and TurboSmooth / OpenSubdiv keeps the shape.
+- An inset that does not fit is reduced (or the loop is left out where there is no room) and listed in Notes.
+- A tool without hard edges (a full QuadSphere) has no support loops; the controls are disabled. A part of a tool
+  that adds hard edges (the flat cap of a hemisphere, the slice face of a half capsule) gets them.
+
+## 13. Pivot
+
+Every tool whose object has a height has `pivotMode` in the closed `Pivot` rollout. The pivot always lies on the
+object's local Z axis; the values mean the same in every tool:
+
+| `pivotMode` | Pivot |
+|---|---|
+| 1 | bottom: the lowest point of the object |
+| 2 | centre: halfway between the lowest and the highest point |
+| 3 | top: the highest point |
+| 4, 5, ... | tool-specific places, documented by the tool (QuadSphere: sphere centre; QuadCapsule: dome centres; QuadLens: lens centre) |
+
+The default is documented per tool (section 6).
+
+## 14. Material IDs
+
+Every tool assigns material IDs by part, with **one shared default pattern**, so the same part has the same ID
+whatever primitive it comes from. Scripts, modifiers (Edit Poly > Select by ID, Material by Element) and agents
+can rely on it:
+
+| ID | Part | Parameter | Examples |
+|---|---|---|---|
+| 1 | top | `matIdTop` | top cap, top hemisphere, front surface of a lens |
+| 2 | bottom | `matIdBottom` | bottom cap, bottom hemisphere, flat cap of a hemisphere, back surface of a lens |
+| 3 | wall | `matIdWall` | side wall of a cylinder / box / capsule / lens, the sides of a box |
+| 4 | slice | `matIdSlice` | flat cut face of a semi-cylinder or a half capsule |
+| 5 | chamfer | `matIdChamfer` | chamfer / fillet strips along the edges |
+| 6 | chamfer corner | `matIdCorner` | corner patches where three chamfers meet (box) |
+
+- `matIds` (boolean, default on): off = every face gets ID 1.
+- Each tool has a closed `Material IDs` rollout: the `matIds` switch, one spinner per part the tool can build
+  (parts that are not built right now are disabled) and a **Reset** button that restores the default pattern.
+- A tool with a part that is not in the table adds a new row here first, with the next free ID.

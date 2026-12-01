@@ -93,7 +93,7 @@ if YT_QuadCylinderCore != undefined do
     local core = YT_QuadCylinderCore
 
     -- math
-    yt_check "version is 1.1.0" (core.version == "1.1.0")
+    yt_check "version is 1.2.0" (core.version == "1.2.0")
     yt_check "sides snap: 13 -> 16, 1 -> 8, -5 -> 8, 2000 -> 1024, 20 -> 24" \
         (core.getSnappedSides 13 == 16 and core.getSnappedSides 1 == 8 and core.getSnappedSides (-5) == 8 \
          and core.getSnappedSides 2000 == 1024 and core.getSnappedSides 20 == 24)
@@ -113,7 +113,7 @@ if YT_QuadCylinderCore != undefined do
     local chamferNoCap = core.resolveParams 1.0 2.0 16 4 false true 0.2 false 0.1 3 true false
     yt_check "top chamfer without top cap is switched off" (chamferNoCap[1].chamferTop == false)
 
-    local profileData = core.buildProfile (core.resolveParams 1.0 2.0 16 4 true true 0.2 false 0.25 3 true true)[1]
+    local profileData = core.buildProfile (core.resolveParams 1.0 2.0 16 4 true true 0.2 false 0.25 2 true true)[1]
     local levels = profileData[1]
     yt_check "fillet profile: 4 wall + 2 x 3 fillet levels, ends at r - chamfer" \
         (levels.count == 11 and yt_near levels[1].x 0.75 and yt_near levels[1].y 0.0 \
@@ -131,6 +131,28 @@ if YT_QuadCylinderCore != undefined do
 
     yt_runCase "semi-cylinder with fillets and inset converts to clean quads" (fn _ = (
         yt_isCleanQuadMesh (YT_QuadCylinder radius:10 height:30 sides:32 semi:true chamferTop:true chamferBottom:true chamferRadius:2 capInset:2)))
+
+    yt_runCase "semi-cylinder slice loops: clean quads with chamfers, inset and without caps" (fn _ = (
+        (yt_isCleanQuadMesh (YT_QuadCylinder radius:10 height:30 sides:24 semi:true supportLoops:true loopInset:0.3)) \
+            and (yt_isCleanQuadMesh (YT_QuadCylinder radius:10 height:30 sides:24 semi:true chamferTop:true chamferBottom:true \
+                chamferRadius:1.5 chamferSegs:3 capInset:1 supportLoops:true loopInset:0.3)) \
+            and (yt_isCleanQuadMesh (YT_QuadCylinder radius:10 height:30 sides:24 semi:true capTop:false capBottom:false \
+                supportLoops:true loopInset:0.3))))
+
+    yt_runCase "semi-cylinder slice loops: loop plane at y = -inset, too big an inset is reduced" (fn _ = (
+        local obj = YT_QuadCylinder radius:10 height:30 sides:24 semi:true supportLoops:true loopInset:0.3
+        local hasPlane = false
+        for i = 1 to obj.mesh.numverts do if yt_near (getVert obj.mesh i).y -0.3 do hasPlane = true
+        local big = YT_QuadCylinder radius:10 height:30 semi:true supportLoops:true loopInset:20
+        big.mesh.numfaces
+        local isReduced = (findString (YT_QuadCylinderCore.lastNotes as string) "along the slice") != undefined
+        hasPlane and isReduced))
+
+    yt_runCase "chamfer radius does not switch the cap inset ring (stable cap topology)" (fn _ = (
+        local a = YT_QuadCylinder radius:25.6444 height:46.5506 capInset:0.2 chamferTop:true chamferRadius:5.6 chamferSegs:3
+        local b = YT_QuadCylinder radius:25.6444 height:46.5506 capInset:0.2 chamferTop:true chamferRadius:5.7 chamferSegs:3
+        local isDropped = (findString (YT_QuadCylinderCore.lastNotes as string) "cap inset too small") != undefined
+        a.mesh.numfaces == b.mesh.numfaces and isDropped))
 
     yt_runCase "open tube converts to clean quads" (fn _ = (
         yt_isCleanQuadMesh (YT_QuadCylinder capTop:false capBottom:false)))

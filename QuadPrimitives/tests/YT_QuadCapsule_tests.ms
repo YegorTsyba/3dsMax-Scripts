@@ -101,26 +101,26 @@ if YT_QuadCapsuleCore != undefined do
     local core = YT_QuadCapsuleCore
 
     -- math
-    yt_check "version is 1.2.0" (core.version == "1.2.0")
+    yt_check "version is 1.3.0" (core.version == "1.3.0")
     yt_check "sides snap: 13 -> 16, 1 -> 8, -5 -> 8, 2000 -> 256, 20 -> 24" \
         (core.getSnappedSides 13 == 16 and core.getSnappedSides 1 == 8 and core.getSnappedSides (-5) == 8 \
          and core.getSnappedSides 2000 == 256 and core.getSnappedSides 20 == 24)
     yt_check "sides snap: NaN / undefined -> 16" (core.getSnappedSides YT_NaN == 16 and core.getSnappedSides undefined == 16)
 
-    local defaults = core.resolveParams 1.0 2.0 16 4 true true true true true true 0.5 true 5
+    local defaults = core.resolveParams 1.0 2.0 16 4 true true true true true true 0.5 true 5 heightType:2
     yt_check "default parameters need no adjustment" (defaults[2].count == 0)
-    local negative = core.resolveParams (-2.0) (-3.0) 16 4 true true true true true true 0.5 true 5
+    local negative = core.resolveParams (-2.0) (-3.0) 16 4 true true true true true true 0.5 true 5 heightType:2
     yt_check "negative radius / height are taken by absolute value" \
         (negative[1].radius == 2.0 and negative[1].height == 3.0)
-    local garbage = core.resolveParams YT_NaN YT_Infinity undefined "x" 1 0 YT_NaN true true true YT_NaN true 5
+    local garbage = core.resolveParams YT_NaN YT_Infinity undefined "x" 1 0 YT_NaN true true true YT_NaN true 5 heightType:2
     yt_check "non-number arguments fall back to defaults with notes" \
         (garbage[1].radius == 1.0 and garbage[1].sides == 16 and garbage[2].count >= 3)
-    local nothing = core.resolveParams 1.0 2.0 16 4 false false false false false true 0.5 true 5
+    local nothing = core.resolveParams 1.0 2.0 16 4 false false false false false true 0.5 true 5 heightType:2
     yt_check "no part and no half on -> middle and both halves on" \
         (nothing[1].middle and nothing[1].frontHalf and nothing[1].backHalf and nothing[2].count == 2)
-    local sphere = core.resolveParams 1.0 0.0 16 4 true true true true true true 0.5 true 5
+    local sphere = core.resolveParams 1.0 0.0 16 4 true true true true true true 0.5 true 5 heightType:2
     yt_check "height 0 -> welded, no middle" (sphere[1].isWelded and not sphere[1].middle)
-    local emptySphere = core.resolveParams 1.0 0.0 16 4 false false true true true true 0.5 true 5
+    local emptySphere = core.resolveParams 1.0 0.0 16 4 false false true true true true 0.5 true 5 heightType:2
     yt_check "height 0 with only the middle on -> both hemispheres on" \
         (emptySphere[1].hemisphereTop and emptySphere[1].hemisphereBottom and not emptySphere[1].middle)
 
@@ -132,25 +132,25 @@ if YT_QuadCapsuleCore != undefined do
 
     -- scene: quad counts (n = sides / 4: hemisphere 3 n^2, wall sides x heightSegs, half-disc n^2 / 2, slice line n x heightSegs)
     yt_runCase "full capsule: 3n^2 x 2 + sides x rows quads, closed, outward" (fn _ = (
-        local stats = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:2 sides:16 heightSegs:4)
+        local stats = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:2 sides:16 heightSegs:4)
         stats != undefined and stats[1] == 160 and stats[2] == 0 and stats[3] > 9.5 and stats[3] < 10.48))
 
     yt_runCase "height 0 is a closed QuadSphere (6 n^2 quads)" (fn _ = (
-        local stats = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:0 sides:32)
+        local stats = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:0 sides:32)
         stats != undefined and stats[1] == 384 and stats[2] == 0 and stats[3] > 4.0))
 
     yt_runCase "front half with slice: closed, half the volume" (fn _ = (
-        local full = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:2 sides:16)
-        local half = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:2 sides:16 backHalf:false)
+        local full = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:2 sides:16)
+        local half = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:2 sides:16 backHalf:false)
         half != undefined and half[1] == 112 and half[2] == 0 and yt_near (2 * half[3]) full[3]))
 
     yt_runCase "back half with slice: closed, half the volume" (fn _ = (
-        local full = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:2 sides:16)
-        local half = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:2 sides:16 frontHalf:false)
+        local full = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:2 sides:16)
+        local half = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:2 sides:16 frontHalf:false)
         half != undefined and half[1] == 112 and half[2] == 0 and yt_near (2 * half[3]) full[3]))
 
     yt_runCase "sphere half with slice (height 0, 64 sides): closed" (fn _ = (
-        local stats = yt_getCleanQuadStats (YT_QuadCapsule radius:1 height:0 sides:64 frontHalf:false)
+        local stats = yt_getCleanQuadStats (YT_QuadCapsule heightType:2 radius:1 height:0 sides:64 frontHalf:false)
         stats != undefined and stats[1] == 1024 and stats[2] == 0))
 
     yt_runCase "8 sides half capsule: closed clean quads" (fn _ = (
@@ -166,14 +166,14 @@ if YT_QuadCapsuleCore != undefined do
             and domes != undefined and domes[1] == 64 and domes[2] == 24))
 
     yt_runCase "pivot at the bottom pole, top at height + 2 radius" (fn _ = (
-        local obj = YT_QuadCapsule radius:5 height:12
+        local obj = YT_QuadCapsule heightType:2 radius:5 height:12
         local minZ = 1e9
         local maxZ = -1e9
         for i = 1 to obj.mesh.numverts do (local z = (getVert obj.mesh i).z; minZ = amin minZ z; maxZ = amax maxZ z)
         yt_near minZ 0.0 and yt_near maxZ 22.0))
 
     yt_runCase "slice face is flat at y = 0" (fn _ = (
-        local obj = YT_QuadCapsule radius:3 height:5 backHalf:false
+        local obj = YT_QuadCapsule heightType:2 radius:3 height:5 backHalf:false
         local maxY = -1e9
         for i = 1 to obj.mesh.numverts do maxY = amax maxY (getVert obj.mesh i).y
         yt_near maxY 0.0))
@@ -185,9 +185,9 @@ if YT_QuadCapsuleCore != undefined do
         sort ids
         (with printAllElements on (ids as string)) == "#(1, 2, 3, 4)"))
 
-    yt_runCase "pivot 1..5: top end, top centre, centre, bottom centre, bottom end" (fn _ = (
-        local obj = YT_QuadCapsule radius:5 height:12
-        local expectedMin = #(-22.0, -17.0, -11.0, -5.0, 0.0)
+    yt_runCase "pivot 1..5: bottom, centre, top, top dome centre, bottom dome centre" (fn _ = (
+        local obj = YT_QuadCapsule heightType:2 radius:5 height:12
+        local expectedMin = #(0.0, -11.0, -22.0, -17.0, -5.0)
         local isRight = true
         for index = 1 to 5 do
         (
@@ -201,14 +201,41 @@ if YT_QuadCapsuleCore != undefined do
 
     yt_runCase "pivot ends and centre follow the built parts" (fn _ = (
         -- no bottom hemisphere: bottom end = bottom of the wall; top dome only: centre = middle of the dome
-        local tube = YT_QuadCapsule radius:5 height:12 hemisphereBottom:false pivotMode:5
-        local dome = YT_QuadCapsule radius:5 height:12 middle:false hemisphereBottom:false pivotMode:3
+        local tube = YT_QuadCapsule heightType:2 radius:5 height:12 hemisphereBottom:false pivotMode:1
+        local dome = YT_QuadCapsule heightType:2 radius:5 height:12 middle:false hemisphereBottom:false pivotMode:2
         local tubeMin = 1e9
         for i = 1 to tube.mesh.numverts do tubeMin = amin tubeMin (getVert tube.mesh i).z
         local domeMin = 1e9
         local domeMax = -1e9
         for i = 1 to dome.mesh.numverts do (local z = (getVert dome.mesh i).z; domeMin = amin domeMin z; domeMax = amax domeMax z)
         yt_near tubeMin 0.0 and yt_near domeMin -2.5 and yt_near domeMax 2.5))
+
+    yt_runCase "overall height (default): bbox height = height, domes included" (fn _ = (
+        local obj = YT_QuadCapsule radius:7.5 height:100
+        local top = YT_QuadCapsule radius:7.5 height:100 hemisphereBottom:false
+        local small = YT_QuadCapsule radius:5 height:4
+        yt_near (obj.max.z - obj.min.z) 100.0 and yt_near (top.max.z - top.min.z) 100.0 \
+            and yt_near (small.max.z - small.min.z) 10.0 and (findString (YT_QuadCapsuleCore.lastNotes as string) "height < domes") != undefined))
+
+    yt_runCase "heightType 2: height between the dome centres" (fn _ = (
+        local obj = YT_QuadCapsule radius:7.5 height:100 heightType:2
+        yt_near (obj.max.z - obj.min.z) 115.0))
+
+    yt_runCase "support loops on a closed half: closed all-quad mesh, more quads" (fn _ = (
+        local plain = yt_getCleanQuadStats (YT_QuadCapsule radius:10 height:40 sides:16 heightSegs:3 backHalf:false)
+        local looped = yt_getCleanQuadStats (YT_QuadCapsule radius:10 height:40 sides:16 heightSegs:3 backHalf:false supportLoops:true loopInset:0.3)
+        local back = yt_getCleanQuadStats (YT_QuadCapsule radius:10 height:0 sides:32 frontHalf:false supportLoops:true loopInset:0.3)
+        plain != undefined and looped != undefined and back != undefined \
+            and looped[1] > plain[1] and looped[2] == 0 and back[2] == 0))
+
+    yt_runCase "support loops: off on a full capsule, inset reduced when too big" (fn _ = (
+        local full = YT_QuadCapsule radius:10 height:40 supportLoops:true loopInset:0.3
+        full.mesh.numfaces
+        local fullNotes = YT_QuadCapsuleCore.lastNotes.count
+        local big = YT_QuadCapsule radius:10 height:40 backHalf:false supportLoops:true loopInset:50
+        big.mesh.numfaces
+        local bigNotes = YT_QuadCapsuleCore.lastNotes
+        fullNotes == 1 and bigNotes.count == 1 and (findString bigNotes[1] "no room") != undefined))
 
     yt_runCase "pivot out of range is clamped" (fn _ = (
         local obj = YT_QuadCapsule()
@@ -248,7 +275,7 @@ if YT_QuadCapsuleCore != undefined do
         YT_QuadCapsuleCore.lastNotes.count > 0))
 
     yt_runCase "instances share the parameters" (fn _ = (
-        local original = YT_QuadCapsule radius:10 height:10
+        local original = YT_QuadCapsule heightType:2 radius:10 height:10
         local twin = instance original
         original.height = 40
         local maxZ = -1e9

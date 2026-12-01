@@ -1,5 +1,5 @@
 ﻿/*  ==========================================================================
-    QuadLens  v1.3.0  (2026-11-29)
+    QuadLens  v1.4.0  (2026-12-01)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -16,9 +16,10 @@
         Thickness is set at the edge (default: the wall stays fixed and the
         surfaces bulge out of it) or at the centre (the axis stays fixed).
         Optional rim chamfer on the front and / or back: radius 0 = sharp,
-        1 segment = flat chamfer, more = rounded.
+        0 segments = flat chamfer, more = rounded (as the Chamfer modifier).
+        Support loops at the hard rims, pivot bottom / centre / top / lens centre.
         UVs fill 0..1 with even texel density (front, back, wall islands),
-        material IDs: 1 front, 2 back, 3 side wall, 4 rim chamfer. Convert to Editable Poly
+        material IDs: 1 front, 2 back, 3 side wall, 5 rim chamfer. Convert to Editable Poly
         gives pure quads. Parameters cannot break the mesh: conflicting
         values are adjusted and listed in the panel.
 
@@ -48,7 +49,8 @@ global YT_QuadLensCore
 
 -- raw values as the user typed them (outline 1 circle, 2 ellipse, 3 rectangle; thicknessAt 1 centre, 2 edge;
 -- curveMode 1 radius, 2 depth, 3 focal length, 4 diopters; front/backType 1 convex, 2 flat, 3 concave;
--- chamferRadius 0 = sharp rim, chamferSegs 1 = flat chamfer, 2+ = rounded)
+-- chamferRadius 0 = sharp rim, chamferSegs 0 = flat chamfer, n = n + 1 rounded segments (Chamfer modifier);
+-- pivotMode 1 bottom, 2 centre, 3 top, 4 lens centre; matIdTable undefined = all ID 1)
 struct YT_QuadLensInput
 (
     outline = 1, radius = 10.0, width = 20.0, height = 14.0, cornerRadius = 3.0,
@@ -56,22 +58,26 @@ struct YT_QuadLensInput
     frontOn = true, frontType = 1, frontRadius = 30.0, frontDepth = 1.7,
     backOn = true, backType = 1, backRadius = 30.0, backDepth = 1.7,
     focalLength = 30.0, diopters = 4.0, ior = 1.5, bend = 0.0,
-    wallOn = true, chamferRadius = 0.0, chamferSegs = 3, chamferFront = true, chamferBack = true, smooth = true
+    wallOn = true, chamferRadius = 0.0, chamferSegs = 3, chamferFront = true, chamferBack = true, smooth = true,
+    supportLoops = false, loopInset = 0.05, pivotMode = 4, matIdTable = #(1, 2, 3, 4, 5, 6)
 )
 
 -- resolved values: curvatures are signed, + = convex (bulges away from the lens), - = concave;
 -- frontEdge / backEdge: chamfer size of that rim, 0 = sharp
 struct YT_QuadLensParams (outline, halfX, halfY, cornerRadius, rayMin, rayMax, sides, heightSegs,
-    frontOn, backOn, wallOn, frontCurv, backCurv, centreThickness, frontApex, backApex, isWelded, frontEdge, backEdge, chamferSegs, smooth)
+    frontOn, backOn, wallOn, frontCurv, backCurv, centreThickness, frontApex, backApex, isWelded, frontEdge, backEdge, chamferSegs, smooth,
+    frontLoop = 0.0, backLoop = 0.0, wallLoopFront = 0.0, wallLoopBack = 0.0, pivotMode = 4, matIdTable = #(1, 1, 1, 1, 1, 1))
 
 -- geometry of one build. Front surface z = frontApex - sag(r), back z = backApex + sag(r); the pivot is the middle
 -- of the wall (thickness at edge) or of the optical axis (thickness at centre).
 -- point keys (5 items): #(1, level, angle) wall ring, #(2, isFront, i, j, k) surface lattice (k >= 1),
--- #(3, isFront, row, angle) edge band row (0 = surface rim, chamferSegs = top of the wall)
+-- #(3, isFront, row, angle) edge band row (0 = surface rim, getBandRows = top of the wall): the support loop row
+-- (when on), then the chamfer rows (when on)
 struct YT_QuadLensLayout
 (
     outline, sides, half, n, rowCount, topLevel, tanLattice, cosTable, sinTable, hemiBase, edgeBase,
     halfX, halfY, cornerRadius, cornerWeight, frontCurv, backCurv, frontApex, backApex, frontEdge, backEdge, chamferSegs,
+    frontLoop = 0.0, backLoop = 0.0, wallLoopFront = 0.0, wallLoopBack = 0.0,
     planCache,
 
     fn wrapAngle a = (local m = a - (a / sides) * sides; if m < 0 do m += sides; m),
@@ -103,13 +109,19 @@ struct YT_QuadLensLayout
     fn getUnitPoint i j k = normalize [getTan i, getTan j, getTan k],
     fn getWallKey level a = #(1, level, wrapAngle a, 0, 0),
     fn getEquatorLevel isFront = if isFront then topLevel else 0,
-    fn getInset isFront = if isFront then frontEdge else backEdge,
+    fn getChamferInset isFront = if isFront then frontEdge else backEdge,
+    fn getLoopInset isFront = if isFront then frontLoop else backLoop,
+    -- inset of the surface lattice rim: the chamfer plus the support loop
+    fn getInset isFront = (getChamferInset isFront) + (getLoopInset isFront),
+    -- rows of the edge band: the support loop row, then the chamfer rows
+    fn getBandRows isFront =
+        (if (getLoopInset isFront) > 0 then 1 else 0) + (if (getChamferInset isFront) > 0 then chamferSegs else 0),
     fn getEdgeKey isFront row a = #(3, (if isFront then 1 else 0), row, wrapAngle a, 0),
 
     fn getLatticeKey i j k isFront =
     (
         if k > 0 then #(2, (if isFront then 1 else 0), i, j, k)
-        else if (getInset isFront) > 0 then getEdgeKey isFront 0 (getGridAngle i j)
+        else if (getBandRows isFront) > 0 then getEdgeKey isFront 0 (getGridAngle i j)
         else getWallKey (getEquatorLevel isFront) (getGridAngle i j)
     ),
 
@@ -120,7 +132,7 @@ struct YT_QuadLensLayout
         (
             1: key[2] * sides + key[3]
             2: hemiBase + ((key[2] * side + (key[3] + half)) * side + (key[4] + half)) * half + (key[5] - 1)
-            default: edgeBase + (key[2] * (chamferSegs + 1) + key[3]) * sides + key[4]
+            default: edgeBase + (key[2] * (chamferSegs + 2) + key[3]) * sides + key[4]
         )
     ),
 
@@ -262,20 +274,46 @@ struct YT_QuadLensLayout
         if s < 1e-7 then 1.0 else (degToRad (asin s)) / s
     ),
 
-    -- edge band of one rim at angle a, row 0..chamferSegs: from the surface rim (inset) to the top of the wall;
-    -- one segment = flat chamfer, more = rounded (quadratic Bezier through the sharp rim point)
+    -- edge band of one rim at angle a, row 0..getBandRows: from the surface rim (inset) to the top of the wall.
+    -- With a support loop, row 0 lies on the surface one loop inset further in. The chamfer rows: one segment =
+    -- flat chamfer, more = rounded (quadratic Bezier through the sharp rim point)
     fn getEdgePoint isFront row a =
     (
-        local inset = getInset isFront
+        local loopRows = if (getLoopInset isFront) > 0 then 1 else 0
+        local inset = getChamferInset isFront
         local outer = getBoundaryAtIndex a 0.0
-        local inner = getBoundaryAtIndex a inset
         local rimZ = getSurfaceZ isFront (length outer)
-        local startPoint = [inner.x, inner.y, getSurfaceZ isFront (length inner)]
-        local cornerPoint = [outer.x, outer.y, rimZ]
-        local endPoint = [outer.x, outer.y, rimZ + (if isFront then -inset else inset)]
-        local t = (row as float) / chamferSegs
-        if chamferSegs == 1 then startPoint + (endPoint - startPoint) * t
-        else (1 - t) * (1 - t) * startPoint + 2 * t * (1 - t) * cornerPoint + t * t * endPoint
+        if row < loopRows then
+        (
+            local loopPoint = getBoundaryAtIndex a (getInset isFront)
+            [loopPoint.x, loopPoint.y, getSurfaceZ isFront (length loopPoint)]
+        )
+        else if inset <= 0 then [outer.x, outer.y, rimZ]
+        else
+        (
+            local inner = getBoundaryAtIndex a inset
+            local startPoint = [inner.x, inner.y, getSurfaceZ isFront (length inner)]
+            local cornerPoint = [outer.x, outer.y, rimZ]
+            local endPoint = [outer.x, outer.y, rimZ + (if isFront then -inset else inset)]
+            local t = ((row - loopRows) as float) / chamferSegs
+            if chamferSegs == 1 then startPoint + (endPoint - startPoint) * t
+            else (1 - t) * (1 - t) * startPoint + 2 * t * (1 - t) * cornerPoint + t * t * endPoint
+        )
+    ),
+
+    -- wall level -> z between the back and the front wall ends; support loops sit next to the ends
+    fn getWallZ level zBack zFront =
+    (
+        local bottomRows = if wallLoopBack > 0 then 1 else 0
+        local topRows = if wallLoopFront > 0 then 1 else 0
+        if level <= 0 then zBack
+        else if level >= rowCount then zFront
+        else
+        (
+            local zLo = zBack + wallLoopBack
+            local zHi = zFront - wallLoopFront
+            zLo + (zHi - zLo) * (level - bottomRows) / ((rowCount - bottomRows - topRows) as float)
+        )
     ),
 
     fn getKeyPoint key =
@@ -287,7 +325,7 @@ struct YT_QuadLensLayout
                 local rayLength = length b
                 local zFront = (getSurfaceZ true rayLength) - frontEdge
                 local zBack = (getSurfaceZ false rayLength) + backEdge
-                [b.x, b.y, zBack + (zFront - zBack) * key[2] / (rowCount as float)]
+                [b.x, b.y, getWallZ key[2] zBack zFront]
             )
             2: (
                 local plan = getPlan key
@@ -323,7 +361,7 @@ struct YT_QuadLensLayout
 struct YT_QuadLensTool
 (
     toolName = "QuadLens",
-    version = "1.3.0",
+    version = "1.4.0",
     authorUrl = "https://www.artstation.com/yegortsyba",
     minSize = 1e-4,
     maxAbsValue = 1e9,
@@ -676,9 +714,10 @@ struct YT_QuadLensTool
 
         -- edge band (chamfer / round) on the front and / or back rim; it eats into the outline and the wall
         local edgeSize = getPositive input.chamferRadius 0.0 "chamfer radius" notes
+        -- counted like the Chamfer modifier: 0 = one flat segment, n = n + 1 rows
         local edgeSegsValue = getUsableNumber input.chamferSegs 3 "chamfer segments" notes
-        local chamferSegs = amin 100 (amax 1 ((floor (edgeSegsValue + 0.5)) as integer))
-        if chamferSegs != edgeSegsValue do append notes ("chamfer segments -> " + (chamferSegs as string))
+        local chamferSegs = 1 + (amin 99 (amax 0 ((floor (edgeSegsValue + 0.5)) as integer)))
+        if chamferSegs - 1 != edgeSegsValue do append notes ("chamfer segments -> " + ((chamferSegs - 1) as string))
         local chamferFront = input.chamferFront == true and edgeSize > 0
         local chamferBack = input.chamferBack == true and edgeSize > 0
         if (chamferFront or chamferBack) and isWelded do
@@ -714,10 +753,54 @@ struct YT_QuadLensTool
             append notes ("height segments -> " + (rowCount as string) + " (rows too thin)")
         )
 
+        -- support loops: a ring on the surface next to each hard rim, and a ring on the wall next to it
+        local frontLoop = 0.0
+        local backLoop = 0.0
+        local wallLoopFront = 0.0
+        local wallLoopBack = 0.0
+        if input.supportLoops == true do
+        (
+            local loopValue = abs (getUsableNumber input.loopInset 0.0 "loop inset" notes)
+            -- a rim is a hard edge when the surface meets the wall, a chamfer or (knife edge) the other surface
+            local frontHard = frontOn and (wallOn or frontEdge > 0 or (isWelded and backOn))
+            local backHard = backOn and (wallOn or backEdge > 0 or (isWelded and frontOn))
+            if not (frontHard or backHard) then append notes "no hard rim -> no support loops"
+            else if loopValue < minEdge then append notes "loop inset too small -> no support loops"
+            else
+            (
+                local edgeSize = amax frontEdge backEdge
+                local surfaceRoom = 0.25 * (rayMin - edgeSize)
+                if outline == 3 and rc > 0 do surfaceRoom = amin surfaceRoom (0.9 * rc - edgeSize)
+                local surfaceLoop = amin loopValue (amax 0.0 surfaceRoom)
+                if surfaceLoop < loopValue do
+                    append notes ("loop inset on the surface -> " + (formattedPrint surfaceLoop format:".4g") + " (no room)")
+                if surfaceLoop < minEdge do surfaceLoop = 0.0
+                if frontHard do frontLoop = surfaceLoop
+                if backHard do backLoop = surfaceLoop
+                if wallOn and not isWelded do
+                (
+                    local wallEnds = (if frontOn then 1 else 0) + (if backOn then 1 else 0)
+                    local wallRoom = if wallEnds > 0 then 0.25 * wallHeight / wallEnds else 0.0
+                    local wallLoop = amin loopValue wallRoom
+                    if wallLoop < loopValue and wallEnds > 0 do
+                        append notes ("loop inset on the wall -> " + (formattedPrint wallLoop format:".4g") + " (no room)")
+                    if wallLoop >= minEdge do
+                    (
+                        if frontOn do wallLoopFront = wallLoop
+                        if backOn do wallLoopBack = wallLoop
+                    )
+                )
+            )
+        )
+        local pivotValue = getUsableNumber input.pivotMode 4 "pivotMode" notes
+        local pivotMode = (floor (pivotValue + 0.5)) as integer
+        if pivotMode < 1 or pivotMode > 4 do (append notes ("pivotMode " + (pivotMode as string) + " -> 4 (lens centre)"); pivotMode = 4)
+
         local resolved = YT_QuadLensParams outline:outline halfX:halfX halfY:halfY cornerRadius:rc \
             rayMin:rayMin rayMax:rayMax sides:sideCount heightSegs:rowCount frontOn:frontOn backOn:backOn \
             wallOn:wallOn frontCurv:c1 backCurv:c2 centreThickness:d frontApex:frontApex backApex:backApex isWelded:isWelded \
-            frontEdge:frontEdge backEdge:backEdge chamferSegs:chamferSegs smooth:smooth
+            frontEdge:frontEdge backEdge:backEdge chamferSegs:chamferSegs smooth:smooth \
+            frontLoop:frontLoop backLoop:backLoop wallLoopFront:wallLoopFront wallLoopBack:wallLoopBack pivotMode:pivotMode
 
         -- info for the panel
         fn getRadiusText c = if c == 0 then "flat" else
@@ -862,7 +945,7 @@ struct YT_QuadLensTool
     -- islands: 1 wall, 2 front (+ its edge band), 3 back (+ its edge band).
     -- smoothing bits: 1 front, 2 back, 4 wall, 8 wall (other sides of a sharp rectangle), 16 / 32 flat chamfer
     -- front / back; a rounded edge band shares the bits of its surface and of the wall (soft on both sides).
-    -- materials: 1 front, 2 back, 3 wall, 4 edge band.
+    -- material parts (PRINCIPLES.md section 14): 1 front (top), 2 back (bottom), 3 wall, 5 chamfer.
     -- returns #(points, quadIndices, cornerUVs, uvKeys, faceIslands, faceSmoothing, faceMaterials)
     fn buildLensData p =
     (
@@ -876,7 +959,7 @@ struct YT_QuadLensTool
         local tanLattice = for k = 0 to half collect (tan (45.0 * k / half))
         tanLattice[1] = 0.0
         tanLattice[half + 1] = 1.0
-        local rowCount = p.heightSegs
+        local rowCount = p.heightSegs + (if p.wallLoopFront > 0 then 1 else 0) + (if p.wallLoopBack > 0 then 1 else 0)
         local side = n + 1
         local hemiBase = (rowCount + 1) * sides
         local cornerWeight = if p.outline == 3 then 0.5 * (amin 1.0 (p.cornerRadius / (amin p.halfX p.halfY))) else 0.0
@@ -885,7 +968,8 @@ struct YT_QuadLensTool
             hemiBase:hemiBase edgeBase:(hemiBase + 2 * side * side * half) \
             halfX:p.halfX halfY:p.halfY cornerRadius:p.cornerRadius cornerWeight:cornerWeight \
             frontCurv:p.frontCurv backCurv:p.backCurv frontApex:p.frontApex backApex:p.backApex \
-            frontEdge:p.frontEdge backEdge:p.backEdge chamferSegs:p.chamferSegs planCache:(Dictionary #integer)
+            frontEdge:p.frontEdge backEdge:p.backEdge chamferSegs:p.chamferSegs planCache:(Dictionary #integer) \
+            frontLoop:p.frontLoop backLoop:p.backLoop wallLoopFront:p.wallLoopFront wallLoopBack:p.wallLoopBack
         local state = #(Dictionary #integer, #(), #(), #(), #(), #(), #(), #())
         local noSeam = #(0, 0, 0, 0)
         local isSharp = p.outline == 3 and p.cornerRadius == 0
@@ -909,9 +993,11 @@ struct YT_QuadLensTool
             )
 
             -- edge band: rows from the surface rim out to the top (bottom) of the wall
-            if (layout.getInset isFront) > 0 do
+            if (layout.getBandRows isFront) > 0 do
             (
-                local segs = p.chamferSegs
+                local segs = layout.getBandRows isFront
+                local loopRows = if (layout.getLoopInset isFront) > 0 then 1 else 0
+                local chamferRows = segs - loopRows
                 local order = if isFront then #(1, 4, 3, 2) else #(1, 2, 3, 4)
                 local wallLevel = layout.getEquatorLevel isFront
                 for r = 0 to segs - 1 do for a = 0 to sides - 1 do
@@ -920,7 +1006,11 @@ struct YT_QuadLensTool
                         layout.getEdgeKey isFront (r + 1) (a + 1), layout.getEdgeKey isFront (r + 1) a)
                     local keys = for key in uvKeys collect
                         (if key[3] == segs then layout.getWallKey wallLevel key[4] else key)
-                    local bits = if segs == 1 then (if isFront then 16 else 32) else surfaceBits + getWallBits layout a isSharp
+                    -- the support loop row lies on the surface; the chamfer rows are the chamfer
+                    local isLoopRow = r < loopRows
+                    local bits = if isLoopRow then surfaceBits
+                        else if chamferRows == 1 then (if isFront then 16 else 32) else surfaceBits + getWallBits layout a isSharp
+                    local material = if isLoopRow then (if isFront then 1 else 2) else 5
                     local orderedKeys = #()
                     local orderedUVs = #()
                     for c in order do
@@ -928,7 +1018,7 @@ struct YT_QuadLensTool
                         append orderedKeys keys[c]
                         append orderedUVs (layout.getSurfaceUV uvKeys[c] isFront)
                     )
-                    addQuad layout state orderedKeys orderedUVs noSeam island bits 4
+                    addQuad layout state orderedKeys orderedUVs noSeam island bits material
                 )
             )
         )
@@ -973,6 +1063,16 @@ struct YT_QuadLensTool
         local faceMaterials = lensData[7]
         local quadCount = faceIslands.count
 
+        -- pivot: 1 bottom, 2 centre, 3 top (of the built mesh), 4 lens centre (as built)
+        if p.pivotMode != 4 and points.count > 0 do
+        (
+            local zMin = 1e30
+            local zMax = -1e30
+            for point in points do (zMin = amin zMin point.z; zMax = amax zMax point.z)
+            local zShift = if p.pivotMode == 1 then zMin else if p.pivotMode == 2 then 0.5 * (zMin + zMax) else zMax
+            for i = 1 to points.count do points[i] = points[i] - [0, 0, zShift]
+        )
+
         -- texture vertices: one per (vertex, island, seam side)
         local uvVertexOfKey = Dictionary #integer
         local uvVertices = #()
@@ -1008,7 +1108,7 @@ struct YT_QuadLensTool
             local isFirstHalf = (mod f 2) == 1
             setTVFace lensMesh f uvTriangles[f]
             setFaceSmoothGroup lensMesh f (if p.smooth then faceSmoothing[quadIndex] else 0)
-            setFaceMatID lensMesh f faceMaterials[quadIndex]
+            setFaceMatID lensMesh f p.matIdTable[faceMaterials[quadIndex]]
             setEdgeVis lensMesh f 1 isFirstHalf
             setEdgeVis lensMesh f 2 true
             setEdgeVis lensMesh f 3 (not isFirstHalf)
@@ -1020,7 +1120,8 @@ struct YT_QuadLensTool
     (
         local text = ""
         for value in #(p.outline, p.halfX, p.halfY, p.cornerRadius, p.rayMin, p.rayMax, p.sides, p.heightSegs,
-            p.frontOn, p.backOn, p.wallOn, p.frontCurv, p.backCurv, p.centreThickness, p.frontApex, p.backApex, p.isWelded, p.frontEdge, p.backEdge, p.chamferSegs, p.smooth) do
+            p.frontOn, p.backOn, p.wallOn, p.frontCurv, p.backCurv, p.centreThickness, p.frontApex, p.backApex, p.isWelded, p.frontEdge, p.backEdge, p.chamferSegs, p.smooth,
+            p.frontLoop, p.backLoop, p.wallLoopFront, p.wallLoopBack, p.pivotMode, p.matIdTable as string) do
             text += (if isKindOf value Float then formattedPrint value format:".17g" else value as string) + "|"
         text
     ),
@@ -1033,10 +1134,36 @@ struct YT_QuadLensTool
         meshCache[cacheKey]
     ),
 
+    -- shared default pattern (PRINCIPLES.md section 14): top, bottom, wall, slice, chamfer, chamfer corner
+    defaultMatIds = #(1, 2, 3, 4, 5, 6),
+    matIdLabels = #("top", "bottom", "wall", "slice", "chamfer", "chamfer corner"),
+
+    -- any value -> 6 valid IDs (1..65535); undefined = material IDs off (all 1)
+    fn getMatIdTable ids notes =
+    (
+        if not (isKindOf ids Array) then #(1, 1, 1, 1, 1, 1)
+        else for i = 1 to 6 collect
+        (
+            local v = if i <= ids.count then ids[i] else defaultMatIds[i]
+            if not (isFiniteNumber v) then
+            (
+                append notes ("material ID " + matIdLabels[i] + " is not a number -> " + (defaultMatIds[i] as string))
+                defaultMatIds[i]
+            )
+            else
+            (
+                local id = amin 65535 (amax 1 ((floor (v + 0.5)) as integer))
+                if id != v do append notes ("material ID " + matIdLabels[i] + " -> " + (id as string))
+                id
+            )
+        )
+    ),
+
     -- plugin entry: YT_QuadLensInput with any values -> #(mesh copy, notes, info lines)
     fn buildLensMesh input =
     (
         local resolved = resolveParams input
+        resolved[1].matIdTable = getMatIdTable input.matIdTable resolved[2]
         lastParams = resolved[1]
         lastNotes = resolved[2]
         lastInfo = resolved[3]
@@ -1046,11 +1173,16 @@ struct YT_QuadLensTool
 
 YT_QuadLensCore = YT_QuadLensTool()
 
+-- reloading the script while the Modify panel is open can leave the rollouts drawn with a stale layout
+-- (clipped spinners): the panel is closed while the plugin is redefined and opened again at the end of the file
+global YT_QuadPrimitivesReopenModify = try (getCommandPanelTaskMode() == #modify) catch false
+if YT_QuadPrimitivesReopenModify do try (max create mode) catch ()
+
 plugin simpleObject YT_QuadLens
     name:"QuadLens"
     classID:#(0x4c8d27e1, 0x2a6b93f5)
     category:"YT_Tools"
-    version:1
+    version:2
 (
     local isFixingSides = false
     local adjustNotes = #()
@@ -1067,26 +1199,6 @@ plugin simpleObject YT_QuadLens
         sides type:#integer default:32 ui:spnSides
         thicknessAt type:#integer default:2 ui:ddlThicknessAt
         thickness type:#worldUnits default:1.5 ui:spnThickness
-        curveMode type:#integer default:1 ui:ddlCurveMode
-        frontOn type:#boolean default:true ui:chkFront
-        frontType type:#integer default:1 ui:ddlFrontType
-        frontRadius type:#worldUnits default:30.0 ui:spnFrontRadius
-        frontDepth type:#worldUnits default:1.7 ui:spnFrontDepth
-        backOn type:#boolean default:true ui:chkBack
-        backType type:#integer default:1 ui:ddlBackType
-        backRadius type:#worldUnits default:30.0 ui:spnBackRadius
-        backDepth type:#worldUnits default:1.7 ui:spnBackDepth
-        focalLength type:#worldUnits default:30.0 ui:spnFocal
-        diopters type:#float default:4.0 ui:spnDiopters
-        ior type:#float default:1.5 ui:spnIor
-        bend type:#float default:0.0 ui:spnBend
-        wallOn type:#boolean default:true ui:chkWall
-        heightSegs type:#integer default:1 ui:spnWallSegs
-        chamferRadius type:#worldUnits default:0.0 ui:spnEdgeRadius
-        chamferSegs type:#integer default:3 ui:spnEdgeSegs
-        chamferFront type:#boolean default:true ui:chkEdgeFront
-        chamferBack type:#boolean default:true ui:chkEdgeBack
-        smooth type:#boolean default:true ui:chkSmooth
 
         on sides set value do
         (
@@ -1098,7 +1210,63 @@ plugin simpleObject YT_QuadLens
         )
     )
 
-    rollout params "QuadLens v1.3.0"
+    parameters curvatureBlock rollout:rltCurvature
+    (
+        curveMode type:#integer default:1 ui:ddlCurveMode
+        frontType type:#integer default:1 ui:ddlFrontType
+        frontRadius type:#worldUnits default:30.0 ui:spnFrontRadius
+        frontDepth type:#worldUnits default:1.7 ui:spnFrontDepth
+        backType type:#integer default:2 ui:ddlBackType
+        backRadius type:#worldUnits default:30.0 ui:spnBackRadius
+        backDepth type:#worldUnits default:1.7 ui:spnBackDepth
+        focalLength type:#worldUnits default:30.0 ui:spnFocal
+        diopters type:#float default:4.0 ui:spnDiopters
+        ior type:#float default:1.5 ui:spnIor
+        bend type:#float default:1.0 ui:spnBend
+    )
+
+    parameters partsBlock rollout:rltParts
+    (
+        frontOn type:#boolean default:true ui:chkFront
+        backOn type:#boolean default:true ui:chkBack
+        wallOn type:#boolean default:true ui:chkWall
+        heightSegs type:#integer default:1 ui:spnWallSegs
+    )
+
+    parameters chamferBlock rollout:rltChamfer
+    (
+        chamferFront type:#boolean default:true ui:chkEdgeFront
+        chamferBack type:#boolean default:true ui:chkEdgeBack
+        chamferRadius type:#worldUnits default:0.0 ui:spnEdgeRadius
+        chamferSegs type:#integer default:3 ui:spnEdgeSegs
+    )
+
+    parameters loopsBlock rollout:rltLoops
+    (
+        supportLoops type:#boolean default:false ui:chkSupportLoops
+        loopInset type:#worldUnits default:0.05 ui:spnLoopInset
+    )
+
+    parameters pivotBlock rollout:rltPivot
+    (
+        pivotMode type:#integer default:4 ui:rdoPivot
+    )
+
+    parameters surfaceBlock rollout:rltSurface
+    (
+        smooth type:#boolean default:true ui:chkSmooth
+    )
+
+    parameters idsBlock rollout:rltIds
+    (
+        matIds type:#boolean default:true ui:chkMatIds
+        matIdTop type:#integer default:1 ui:spnIdTop
+        matIdBottom type:#integer default:2 ui:spnIdBottom
+        matIdWall type:#integer default:3 ui:spnIdWall
+        matIdChamfer type:#integer default:5 ui:spnIdChamfer
+    )
+
+    rollout params "QuadLens v1.4.0"
     (
         group "Outline"
         (
@@ -1115,69 +1283,180 @@ plugin simpleObject YT_QuadLens
             dropdownlist ddlThicknessAt "" items:#("At centre (axis fixed)", "At edge (wall fixed)")
             spinner spnThickness "Thickness:" type:#worldunits range:[0, 1e9, 1.5]
         )
-        group "Curvature"
+        label lblQuadCount "" align:#left
+        hyperLink lnkAuthor "by YT" address:"https://github.com/YegorTsyba/3dsMax-Scripts" across:3 align:#left offset:[0,6] color:(color 150 150 150) hoverColor:(color 210 210 210) visitedColor:(color 150 150 150)
+        hyperLink lnkArtStation "ArtStation" address:"https://www.artstation.com/yegortsyba" align:#center offset:[-8,6] color:(color 90 170 255) hoverColor:(color 150 205 255) visitedColor:(color 90 170 255)
+        hyperLink lnkDonate "♥ Donate" address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
+
+        fn refresh =
         (
-            dropdownlist ddlCurveMode "Set by:" items:#("Radius of curvature", "Depth (sag)", "Focal length", "Optical power (D)")
-            checkbox chkFront "Front surface (+Z)"
-            dropdownlist ddlFrontType "" items:#("Convex", "Flat", "Concave")
-            spinner spnFrontRadius "Radius:" type:#worldunits range:[0, 1e9, 30.0]
-            spinner spnFrontDepth "Depth:" type:#worldunits range:[0, 1e9, 1.7]
-            checkbox chkBack "Back surface (-Z)"
-            dropdownlist ddlBackType "" items:#("Convex", "Flat", "Concave")
-            spinner spnBackRadius "Radius:" type:#worldunits range:[0, 1e9, 30.0]
-            spinner spnBackDepth "Depth:" type:#worldunits range:[0, 1e9, 1.7]
+            spnRadius.enabled = outline == 1
+            spnWidth.enabled = spnHeight.enabled = outline > 1
+            spnCorner.enabled = outline == 3
+            lblQuadCount.text = "Quads: " + (quadCount as string)
         )
+        on params open do try (refresh()) catch ()
+        on ddlOutline selected index do try (refresh()) catch ()
+    )
+
+    rollout rltCurvature "Curvature"
+    (
+        dropdownlist ddlCurveMode "Set by:" items:#("Radius of curvature", "Depth (sag)", "Focal length", "Optical power (D)")
+        label lblFront "Front surface (+Z)" align:#left
+        dropdownlist ddlFrontType "" items:#("Convex", "Flat", "Concave")
+        spinner spnFrontRadius "Radius:" type:#worldunits range:[0, 1e9, 30.0]
+        spinner spnFrontDepth "Depth:" type:#worldunits range:[0, 1e9, 1.7]
+        label lblBack "Back surface (-Z)" align:#left
+        dropdownlist ddlBackType "" items:#("Convex", "Flat", "Concave")
+        spinner spnBackRadius "Radius:" type:#worldunits range:[0, 1e9, 30.0]
+        spinner spnBackDepth "Depth:" type:#worldunits range:[0, 1e9, 1.7]
         group "Optics"
         (
             spinner spnFocal "Focal length:" type:#worldunits range:[-1e9, 1e9, 30.0]
             label lblFocal "- = diverging, 0 = flat" align:#right
             spinner spnDiopters "Power (D):" range:[-1000, 1000, 4.0] scale:0.25
             spinner spnIor "IOR:" range:[1.01, 4, 1.5] scale:0.01
-            spinner spnBend "Bend:" range:[-10, 10, 0] scale:0.05
+            spinner spnBend "Bend:" range:[-10, 10, 1] scale:0.05
             label lblBend "-1 flat front, 1 flat back" align:#right
         )
-        group "Side wall"
-        (
-            checkbox chkWall "Side wall"
-            spinner spnWallSegs "Segments:" type:#integer range:[1, 1000, 1]
-        )
-        group "Rim chamfer"
-        (
-            spinner spnEdgeRadius "Radius:" type:#worldunits range:[0, 1e9, 0.0]
-            label lblEdgeRadius "0 = sharp rim" align:#right
-            spinner spnEdgeSegs "Segments:" type:#integer range:[1, 100, 3]
-            label lblEdgeSegs "1 = chamfer, 2+ = round" align:#right
-            checkbox chkEdgeFront "Front" across:2
-            checkbox chkEdgeBack "Back"
-        )
-        checkbox chkSmooth "Smooth"
-        label lblQuadCount "" align:#left
         edittext edtInfo "" height:84 readOnly:true labelOnTop:true
-        label lblAdjusted "" align:#left
-        edittext edtNotes "" height:56 readOnly:true labelOnTop:true
-        hyperLink lnkAuthor "by YT" address:"https://github.com/YegorTsyba/3dsMax-Scripts" across:3 align:#left offset:[0,6] color:(color 150 150 150) hoverColor:(color 210 210 210) visitedColor:(color 150 150 150)
-        hyperLink lnkArtStation "ArtStation" address:"https://www.artstation.com/yegortsyba" align:#center offset:[-8,6] color:(color 90 170 255) hoverColor:(color 150 205 255) visitedColor:(color 90 170 255)
-        hyperLink lnkDonate "♥ Donate" address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
 
-        -- only the controls that matter for the chosen outline and curvature mode are enabled
-        fn updateEnabled =
+        fn getWrappedLines noteText maxChars =
         (
-            local shapeIndex = ddlOutline.selection
-            spnRadius.enabled = shapeIndex == 1
-            spnWidth.enabled = spnHeight.enabled = shapeIndex > 1
-            spnCorner.enabled = shapeIndex == 3
-            local mode = ddlCurveMode.selection
+            local lines = #()
+            local currentLine = ""
+            for word in (filterString noteText " ") do
+            (
+                if currentLine != "" and (currentLine.count + 1 + word.count) > maxChars then
+                (
+                    append lines currentLine
+                    currentLine = "  " + word
+                )
+                else currentLine = if currentLine == "" then word else (currentLine + " " + word)
+            )
+            if currentLine != "" do append lines currentLine
+            lines
+        )
+
+        -- only the controls that matter for the chosen curvature mode are enabled
+        fn refresh =
+        (
+            local mode = curveMode
             ddlFrontType.enabled = ddlBackType.enabled = mode <= 2
-            spnFrontRadius.enabled = mode == 1 and ddlFrontType.selection != 2
-            spnBackRadius.enabled = mode == 1 and ddlBackType.selection != 2
-            spnFrontDepth.enabled = mode == 2 and ddlFrontType.selection != 2
-            spnBackDepth.enabled = mode == 2 and ddlBackType.selection != 2
+            spnFrontRadius.enabled = mode == 1 and frontType != 2
+            spnBackRadius.enabled = mode == 1 and backType != 2
+            spnFrontDepth.enabled = mode == 2 and frontType != 2
+            spnBackDepth.enabled = mode == 2 and backType != 2
             spnFocal.enabled = mode == 3
             spnDiopters.enabled = mode == 4
             spnBend.enabled = mode >= 3
-            spnWallSegs.enabled = chkWall.checked
-            spnEdgeSegs.enabled = chkEdgeFront.enabled = chkEdgeBack.enabled = spnEdgeRadius.value > 0
+            local text = ""
+            for line in infoLines do
+                for wrapped in (getWrappedLines line 26) do text += wrapped + "\r\n"
+            edtInfo.text = text
         )
+        on rltCurvature open do try (refresh()) catch ()
+        on ddlCurveMode selected index do try (refresh()) catch ()
+        on ddlFrontType selected index do try (refresh()) catch ()
+        on ddlBackType selected index do try (refresh()) catch ()
+    )
+
+    rollout rltParts "Parts"
+    (
+        checkbox chkFront "Front surface (+Z)"
+        checkbox chkBack "Back surface (-Z)"
+        checkbox chkWall "Side wall"
+        spinner spnWallSegs "Wall segs:" type:#integer range:[1, 1000, 1]
+
+        fn refresh = (spnWallSegs.enabled = wallOn)
+        on rltParts open do try (refresh()) catch ()
+        on chkWall changed state do try (refresh()) catch ()
+    )
+
+    rollout rltChamfer "Chamfer"
+    (
+        checkbox chkEdgeFront "Front" across:2
+        checkbox chkEdgeBack "Back"
+        spinner spnEdgeRadius "Radius:" type:#worldunits range:[0, 1e9, 0.0]
+        spinner spnEdgeSegs "Segments:" type:#integer range:[0, 99, 3]
+        label lblEdgeHint1 "radius 0 = sharp rim" align:#right
+        label lblEdgeHint2 "segs 0 = flat" align:#right
+
+        fn refresh =
+        (
+            chkEdgeFront.enabled = frontOn
+            chkEdgeBack.enabled = backOn
+            local isOn = (chamferFront and frontOn) or (chamferBack and backOn)
+            spnEdgeRadius.enabled = isOn
+            spnEdgeSegs.enabled = isOn and chamferRadius > 0
+        )
+        on rltChamfer open do try (refresh()) catch ()
+    )
+
+    rollout rltLoops "Support loops" rolledUp:true
+    (
+        checkbox chkSupportLoops "Support loops (subdivision)"
+        spinner spnLoopInset "Loop inset:" type:#worldunits range:[0, 1e9, 0.05]
+        label lblLoopsHint "at the hard rims" align:#right
+
+        fn refresh =
+        (
+            local hasRim = (frontOn or backOn) and (wallOn or chamferRadius > 0 or (frontOn and backOn))
+            chkSupportLoops.enabled = hasRim
+            spnLoopInset.enabled = hasRim and supportLoops
+        )
+        on rltLoops open do try (refresh()) catch ()
+        on chkSupportLoops changed value do try (refresh()) catch ()
+    )
+
+    rollout rltPivot "Pivot" rolledUp:true
+    (
+        radiobuttons rdoPivot "" labels:#("Bottom", "Centre", "Top", "Lens centre") columns:2 align:#left
+    )
+
+    rollout rltSurface "Surface" rolledUp:true
+    (
+        checkbox chkSmooth "Smooth"
+    )
+
+    rollout rltIds "Material IDs" rolledUp:true
+    (
+        checkbox chkMatIds "Material IDs by part"
+        spinner spnIdTop "Front (top):" type:#integer range:[1, 65535, 1]
+        spinner spnIdBottom "Back (bottom):" type:#integer range:[1, 65535, 2]
+        spinner spnIdWall "Wall:" type:#integer range:[1, 65535, 3]
+        spinner spnIdChamfer "Chamfer:" type:#integer range:[1, 65535, 5]
+        label lblIdsOff "off: all faces ID 1" align:#right
+        button btnResetIds "Reset" width:100
+
+        -- a spinner is enabled only when its part is built
+        fn refresh =
+        (
+            spnIdTop.enabled = matIds and frontOn
+            spnIdBottom.enabled = matIds and backOn
+            spnIdWall.enabled = matIds and wallOn
+            spnIdChamfer.enabled = matIds and chamferRadius > 0 and ((chamferFront and frontOn) or (chamferBack and backOn))
+            btnResetIds.enabled = matIds
+        )
+        on rltIds open do try (refresh()) catch ()
+        on chkMatIds changed value do try (refresh()) catch ()
+        on btnResetIds pressed do
+        (
+            undo "Reset material IDs" on
+            (
+                local ids = YT_QuadLensCore.defaultMatIds
+                matIdTop = ids[1]
+                matIdBottom = ids[2]
+                matIdWall = ids[3]
+                matIdChamfer = ids[5]
+            )
+        )
+    )
+
+    rollout rltNotes "Notes" rolledUp:true
+    (
+        label lblAdjusted "" align:#left
+        edittext edtNotes "" height:70 readOnly:true labelOnTop:true
 
         fn getWrappedLines noteText maxChars =
         (
@@ -1198,43 +1477,44 @@ plugin simpleObject YT_QuadLens
 
         fn showNotes =
         (
-            lblQuadCount.text = "Quads: " + (quadCount as string)
             lblAdjusted.text = "Auto-adjusted: " + (if adjustNotes.count == 0 then "nothing" else (adjustNotes.count as string))
             local text = ""
-            for line in infoLines do
-                for wrapped in (getWrappedLines line 26) do text += wrapped + "\r\n"
-            edtInfo.text = text
-            text = ""
             for note in adjustNotes do
                 for line in (getWrappedLines note 24) do text += line + "\r\n"
             edtNotes.text = text
-            updateEnabled()
         )
+        on rltNotes open do try (showNotes()) catch ()
+    )
 
-        on params open do try (showNotes()) catch ()
-        on ddlOutline selected index do updateEnabled()
-        on ddlCurveMode selected index do updateEnabled()
-        on ddlFrontType selected index do updateEnabled()
-        on ddlBackType selected index do updateEnabled()
-        on chkWall changed state do updateEnabled()
-        on spnEdgeRadius changed value do updateEnabled()
+    -- keeps every open rollout in step with the parameters (disabled states, info, notes)
+    fn refreshPanel =
+    (
+        try (if params.open do params.refresh()) catch ()
+        try (if rltCurvature.open do rltCurvature.refresh()) catch ()
+        try (if rltParts.open do rltParts.refresh()) catch ()
+        try (if rltChamfer.open do rltChamfer.refresh()) catch ()
+        try (if rltLoops.open do rltLoops.refresh()) catch ()
+        try (if rltIds.open do rltIds.refresh()) catch ()
+        try (if rltNotes.open do rltNotes.showNotes()) catch ()
     )
 
     on buildMesh do
     (
+        local idTable = if matIds then #(matIdTop, matIdBottom, matIdWall, 4, matIdChamfer, 6) else undefined
         local input = YT_QuadLensInput outline:outline radius:radius width:width height:height cornerRadius:cornerRadius \
             sides:sides heightSegs:heightSegs thicknessAt:thicknessAt thickness:thickness curveMode:curveMode \
             frontOn:frontOn frontType:frontType frontRadius:frontRadius frontDepth:frontDepth \
             backOn:backOn backType:backType backRadius:backRadius backDepth:backDepth \
             focalLength:focalLength diopters:diopters ior:ior bend:bend wallOn:wallOn \
-            chamferRadius:chamferRadius chamferSegs:chamferSegs chamferFront:chamferFront chamferBack:chamferBack smooth:smooth
+            chamferRadius:chamferRadius chamferSegs:chamferSegs chamferFront:chamferFront chamferBack:chamferBack smooth:smooth \
+            supportLoops:supportLoops loopInset:loopInset pivotMode:pivotMode matIdTable:idTable
         local result = try (YT_QuadLensCore.buildLensMesh input) \
             catch (YT_QuadLensCore.lastError = getCurrentException(); #(trimesh(), #("Unexpected error: " + YT_QuadLensCore.lastError), #()))
         adjustNotes = result[2]
         infoLines = result[3]
         mesh = result[1]
         quadCount = mesh.numfaces / 2
-        try (if params.open do params.showNotes()) catch ()
+        refreshPanel()
     )
 
     -- click the centre, drag the size; thickness and curvature follow the size
@@ -1263,3 +1543,5 @@ plugin simpleObject YT_QuadLens
         )
     )
 )
+
+if YT_QuadPrimitivesReopenModify do (YT_QuadPrimitivesReopenModify = false; try (max modify mode) catch ())

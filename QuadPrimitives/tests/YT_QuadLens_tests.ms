@@ -177,7 +177,7 @@ if YT_QuadLensCore != undefined do
     local core = YT_QuadLensCore
 
     -- resolve
-    yt_check "version is 1.3.0" (core.version == "1.3.0")
+    yt_check "version is 1.4.0" (core.version == "1.4.0")
     yt_check "sides snap: 13 -> 16, 1 -> 8, 2000 -> 256, NaN -> 32" \
         (core.getSnappedSides 13 == 16 and core.getSnappedSides 1 == 8 and core.getSnappedSides 2000 == 256 \
          and core.getSnappedSides YT_NaN == 32)
@@ -255,12 +255,12 @@ if YT_QuadLensCore != undefined do
 
     -- scene: quad counts (n = sides / 4: each surface 3 n^2, wall sides x segments)
     yt_runCase "default lens: 2 x 3n^2 + sides quads, closed, outward, analytic volume" (fn _ = (
-        local stats = yt_getCleanQuadStats (YT_QuadLens thicknessAt:1 thickness:4)
+        local stats = yt_getCleanQuadStats (YT_QuadLens backType:1 thicknessAt:1 thickness:4)
         local expected = yt_getRoundLensVolume 10.0 (1.0 / 30) (1.0 / 30) 4.0
         stats != undefined and stats[1] == 416 and stats[2] == 0 and stats[3] > 0.97 * expected and stats[3] < expected))
 
     yt_runCase "64 sides, 3 wall rows: volume within 1%" (fn _ = (
-        local stats = yt_getCleanQuadStats (YT_QuadLens sides:64 heightSegs:3 thicknessAt:1 thickness:4)
+        local stats = yt_getCleanQuadStats (YT_QuadLens backType:1 sides:64 heightSegs:3 thicknessAt:1 thickness:4)
         local expected = yt_getRoundLensVolume 10.0 (1.0 / 30) (1.0 / 30) 4.0
         stats != undefined and stats[1] == 2 * 768 + 64 * 3 and stats[2] == 0 and stats[3] > 0.99 * expected))
 
@@ -330,9 +330,9 @@ if YT_QuadLensCore != undefined do
 
     yt_runCase "edge 0 changes nothing, chamfer adds sides quads per rim, round adds sides x segs" (fn _ = (
         local plain = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0)
-        local chamfer = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0.4 chamferSegs:1)
-        local round = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0.4 chamferSegs:3)
-        local frontOnly = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0.4 chamferSegs:3 chamferBack:false)
+        local chamfer = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0.4 chamferSegs:0)
+        local round = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0.4 chamferSegs:2)
+        local frontOnly = yt_getCleanQuadStats (YT_QuadLens thickness:6 chamferRadius:0.4 chamferSegs:2 chamferBack:false)
         plain[1] == 416 and chamfer != undefined and chamfer[1] == 480 and chamfer[2] == 0 \
             and round != undefined and round[1] == 608 and round[2] == 0 \
             and frontOnly != undefined and frontOnly[1] == 512 and frontOnly[2] == 0 \
@@ -340,7 +340,7 @@ if YT_QuadLensCore != undefined do
 
     yt_runCase "edge band: closed, no degenerate faces, exact outline, all outlines" (fn _ = (
         local isGood = true
-        for outlineIndex = 1 to 3 do for cornerValue in #(0.0, 4.0) do for segs in #(1, 4) do
+        for outlineIndex = 1 to 3 do for cornerValue in #(0.0, 4.0) do for segs in #(0, 3) do
         (
             local obj = YT_QuadLens outline:outlineIndex width:30 height:18 cornerRadius:cornerValue \
                 frontRadius:40 backType:3 backRadius:60 thicknessAt:2 thickness:3 chamferRadius:1.0 chamferSegs:segs sides:24
@@ -356,8 +356,8 @@ if YT_QuadLensCore != undefined do
         )
         isGood))
 
-    yt_runCase "edge band: material 4, wall shortened by the edge on both rims" (fn _ = (
-        local obj = YT_QuadLens thickness:6 chamferRadius:0.5 chamferSegs:1
+    yt_runCase "edge band: material 5, wall shortened by the edge on both rims" (fn _ = (
+        local obj = YT_QuadLens thickness:6 chamferRadius:0.5 chamferSegs:0
         local ids = #()
         for f = 1 to obj.mesh.numfaces do appendIfUnique ids (getFaceMatID obj.mesh f)
         sort ids
@@ -374,7 +374,7 @@ if YT_QuadLensCore != undefined do
             )
         )
         local rimZ = 3.0
-        (with printAllElements on (ids as string)) == "#(1, 2, 3, 4)" \
+        (with printAllElements on (ids as string)) == "#(1, 2, 3, 5)" \
             and yt_near wallTop (rimZ - 0.5) and yt_near wallBottom (0.5 - rimZ)))
 
     yt_runCase "parts switch off: front only, wall only, two surfaces without wall" (fn _ = (
@@ -426,11 +426,17 @@ if YT_QuadLensCore != undefined do
         isGood))
 
     yt_runCase "thickness at edge: strong diverging lens keeps its power, edge gets thicker" (fn _ = (
-        local obj = YT_QuadLens curveMode:3 focalLength:-12 thickness:0.2
+        local obj = YT_QuadLens curveMode:3 focalLength:-12 thickness:0.2 bend:0.0
         obj.mesh.numfaces
         local p = YT_QuadLensCore.lastParams
         local focal = 1.0 / (YT_QuadLensCore.getPower p.frontCurv p.backCurv p.centreThickness 1.5)
         p.centreThickness > 0 and yt_near focal (-12.0) tolerance:1e-2 and yt_isCleanQuadMesh obj))
+
+    yt_runCase "new lens: convex front, flat back (backType 2, bend 1)" (fn _ = (
+        local obj = YT_QuadLens()
+        obj.mesh.numfaces
+        local p = YT_QuadLensCore.lastParams
+        obj.backType == 2 and obj.bend == 1.0 and p.backCurv == 0 and p.frontCurv > 0 and yt_isCleanQuadMesh obj))
 
     yt_runCase "parts never move: switching the back off keeps the front" (fn _ = (
         local obj = YT_QuadLens()

@@ -1,5 +1,5 @@
 ﻿/*  ==========================================================================
-    QuadCylinder  v1.1.0  (2026-11-29)
+    QuadCylinder  v1.2.0  (2026-12-01)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -10,7 +10,8 @@
         on the top / bottom edge, semi-cylinder with a quad flat face, open
         ends. UVs fill the whole 0..1 square with even texel density (wall,
         caps and flat face islands), smoothing groups keep hard edges sharp,
-        material IDs: 1 top cap, 2 bottom cap, 3 wall, 4 flat face.
+        support loops for subdivision, pivot bottom / centre / top,
+        material IDs: 1 top cap, 2 bottom cap, 3 wall, 4 flat face, 5 chamfer.
         Convert to Editable Poly gives pure quads. Parameters cannot break the
         mesh: conflicting values are adjusted and listed in the panel.
 
@@ -39,16 +40,22 @@
 
 global YT_QuadCylinderCore
 
+-- chamferSegs here is the number of chamfer rows (the parameter + 1); loopTop / loopBottom: distance of the
+-- cap support loop from the cap rim, 0 = none; wallLoopTop / wallLoopBottom: the same on the wall
 struct YT_QuadCylinderParams (radius, height, sides, heightSegs, capTop, capBottom, inset, semi,
     chamferRadius, chamferSegs, chamferTop, chamferBottom, capRadiusTop, capRadiusBottom, insetTop,
-    insetBottom, hasRing)
+    insetBottom, hasRing, loopTop = 0.0, loopBottom = 0.0, wallLoopTop = 0.0, wallLoopBottom = 0.0,
+    pivotMode = 1, matIdTable = #(1, 1, 1, 1, 1, 1), sliceLoop = 0.0)
 
 -- geometry of one build; point keys: #(1, ringLevel, angle, 0) wall ring, #(2, isTop, gi, gj) cap grid,
--- #(3, row, column, 0) inner point of the semi-cylinder flat face
+-- #(3, row, column, 0) inner point of the semi-cylinder flat face, #(4, isTop, angle, 0) cap support loop;
+-- slice support loop (semi-cylinder, plane y = -sliceLoop): #(5, ringLevel, side, 0) on the wall,
+-- #(6, isTop, side, 0) on the cap loop ring, #(7, isTop, gi, 0) on the cap grid; side 0 = x < 0, 1 = x > 0
 struct YT_QuadCylinderLayout
 (
     sides, g, height, rowCount, hasRing, capRadiusTop, capRadiusBottom, insetTop, insetBottom,
     columnCount, gridSide, gridBase, flatBase, cosTable, sinTable, profile, arcLength, cutBottom, cutTop,
+    loopTop = 0.0, loopBottom = 0.0, loopBase = 0, sliceLoop = 0.0, sliceBase = 0,
     ringRoundness = 0.5,
     flatBlendPower = 2.0,
 
@@ -80,7 +87,7 @@ struct YT_QuadCylinderLayout
     -- point on the cap grid border (inner border of the inset ring)
     fn getBorderPoint gi gj isTop =
     (
-        local rho = if isTop then capRadiusTop else capRadiusBottom
+        local rho = if isTop then capRadiusTop - loopTop else capRadiusBottom - loopBottom
         local cs = getCosSin (getGridAngle gi gj)
         if not hasRing then [rho * cs.x, rho * cs.y]
         else
@@ -122,10 +129,59 @@ struct YT_QuadCylinderLayout
 
     fn getWallKey i a = #(1, i, wrapAngle a, 0),
 
+    -- slice support loop ------------------------------------------------------
+    fn hasSliceLoop = sliceLoop > 0,
+
+    -- point of a circle of radius rho on the loop plane y = -sliceLoop, on the left (side 0) or right side
+    fn getSlicePlanePoint rho side z =
+    (
+        local x = sqrt (amax 0.0 (rho * rho - sliceLoop * sliceLoop))
+        [(if side == 0 then -x else x), -sliceLoop, z]
+    ),
+
+    -- 0: the left end of the cut (angle sides / 2), 1: the right end (angle 0), -1: not on the cut
+    fn getCutSide a = (local m = wrapAngle a; if m == sides / 2 then 0 else if m == 0 then 1 else -1),
+
+    -- a point on the slice border moved onto the loop plane; any other key comes back as the same array
+    fn getSliceLoopKey key =
+    (
+        if not (hasSliceLoop()) then key
+        else if key[1] == 1 or key[1] == 4 then
+        (
+            local side = getCutSide key[3]
+            if side < 0 then key else #((if key[1] == 1 then 5 else 6), key[2], side, 0)
+        )
+        else if key[1] == 2 and key[4] == 0 then #(7, key[2], key[3], 0)
+        else key
+    ),
+
+    -- a quad next to the slice border: #(quad with its border points moved onto the loop plane, band quads
+    -- between the border and the loop); the quad order (normal side) is kept
+    fn getSliceLoopQuads keys =
+    (
+        local moved = for key in keys collect getSliceLoopKey key
+        local quads = #(moved)
+        for c = 1 to 4 do
+        (
+            local n = if c == 4 then 1 else c + 1
+            -- a moved key has another key type (5, 6 or 7)
+            if moved[c][1] != keys[c][1] and moved[n][1] != keys[n][1] do append quads #(keys[c], keys[n], moved[n], moved[c])
+        )
+        quads
+    ),
+
+    fn hasLoop isTop = (if isTop then loopTop else loopBottom) > 0,
+
+    -- outer ring of the cap inside the rim: the support loop, or the rim itself
+    fn getRimKey a isTop =
+    (
+        if hasLoop isTop then #(4, (if isTop then 1 else 0), wrapAngle a, 0)
+        else getWallKey (if isTop then rowCount else 0) a
+    ),
+
     fn getGridKey gi gj isTop =
     (
-        if not hasRing and ((abs gi) == g or (abs gj) == g) then
-            #(1, (if isTop then rowCount else 0), getGridAngle gi gj, 0)
+        if not hasRing and ((abs gi) == g or (abs gj) == g) then getRimKey (getGridAngle gi gj) isTop
         else #(2, (if isTop then 1 else 0), gi, gj)
     ),
 
@@ -135,6 +191,10 @@ struct YT_QuadCylinderLayout
         (
             1: key[2] * sides + key[3]
             2: gridBase + key[2] * gridSide * gridSide + (key[3] + g) * gridSide + (key[4] + g)
+            4: loopBase + key[2] * sides + key[3]
+            5: sliceBase + key[2] * 2 + key[3]
+            6: sliceBase + 2 * (rowCount + 1) + key[2] * 2 + key[3]
+            7: sliceBase + 2 * (rowCount + 1) + 4 + key[2] * gridSide + (key[3] + g)
             default: flatBase + key[2] * columnCount + key[3]
         )
     ),
@@ -158,6 +218,21 @@ struct YT_QuadCylinderLayout
         (
             1: (local ringLevel = profile[key[2] + 1]; local cs = getCosSin key[3]; [ringLevel.x * cs.x, ringLevel.x * cs.y, ringLevel.y])
             2: (local xy = getGridPoint key[3] key[4] (key[2] == 1); [xy.x, xy.y, (if key[2] == 1 then height else 0.0)])
+            4:
+            (
+                local isTop = key[2] == 1
+                local rho = if isTop then capRadiusTop - loopTop else capRadiusBottom - loopBottom
+                local cs = getCosSin key[3]
+                [rho * cs.x, rho * cs.y, (if isTop then height else 0.0)]
+            )
+            5: (local ringLevel = profile[key[2] + 1]; getSlicePlanePoint ringLevel.x key[3] ringLevel.y)
+            6:
+            (
+                local isTop = key[2] == 1
+                local rho = if isTop then capRadiusTop - loopTop else capRadiusBottom - loopBottom
+                getSlicePlanePoint rho key[3] (if isTop then height else 0.0)
+            )
+            7: (local xy = getGridPoint key[3] 0 (key[2] == 1); [xy.x, -sliceLoop, (if key[2] == 1 then height else 0.0)])
             default: getFlatPoint key[2] key[3]
         )
     ),
@@ -167,9 +242,11 @@ struct YT_QuadCylinderLayout
     (
         local ringLevel = if isTop then rowCount else 0
         local keys = #()
-        if hasRing do append keys (getWallKey ringLevel (sides / 2))
+        if hasLoop isTop do append keys (getWallKey ringLevel (sides / 2))
+        if hasRing do append keys (getRimKey (sides / 2) isTop)
         for gi = -g to g do append keys (getGridKey gi 0 isTop)
-        if hasRing do append keys (getWallKey ringLevel 0)
+        if hasRing do append keys (getRimKey 0 isTop)
+        if hasLoop isTop do append keys (getWallKey ringLevel 0)
         keys
     ),
 
@@ -183,7 +260,7 @@ struct YT_QuadCylinderLayout
 struct YT_QuadCylinderTool
 (
     toolName = "QuadCylinder",
-    version = "1.1.0",
+    version = "1.2.0",
     authorUrl = "https://www.artstation.com/yegortsyba",
     minSize = 1e-4,
     maxAbsValue = 1e9,
@@ -192,7 +269,10 @@ struct YT_QuadCylinderTool
     capKeepFraction = 0.05,
     wallKeepFraction = 0.02,
     innerKeepFraction = 0.15,
+    -- a cap inset below this part of the radius is dropped (a sliver ring); measured from the radius, not the cap
+    -- radius, so the chamfer never switches the inset ring (and the cap topology) on and off
     minInsetFraction = 0.01,
+    minLoopFraction = 0.001,
     minChamferFraction = 0.005,
     uvGap = 0.02,
     maxCachedMeshes = 12,
@@ -224,7 +304,8 @@ struct YT_QuadCylinderTool
     ),
 
     -- any values -> #(YT_QuadCylinderParams, notes); the result always builds a valid mesh
-    fn resolveParams radius height sides heightSegs capTop capBottom inset semi chamferRadius chamferSegs chamferTop chamferBottom =
+    fn resolveParams radius height sides heightSegs capTop capBottom inset semi chamferRadius chamferSegs chamferTop chamferBottom \
+        supportLoops:false loopInset:0.0 pivotMode:1 =
     (
         local notes = #()
         capTop = capTop == true
@@ -238,7 +319,8 @@ struct YT_QuadCylinderTool
         heightSegs = getUsableNumber heightSegs 1 "height segments" notes
         inset = getUsableNumber inset 0.0 "cap inset" notes
         chamferRadius = getUsableNumber chamferRadius 0.0 "chamfer radius" notes
-        chamferSegs = getUsableNumber chamferSegs 1 "chamfer segments" notes
+        chamferSegs = getUsableNumber chamferSegs 3 "chamfer segments" notes
+        loopInset = getUsableNumber loopInset 0.0 "loop inset" notes
 
         local r = radius as float
         if r < 0 do (append notes ("radius negative -> " + ((-r) as string)); r = -r)
@@ -262,8 +344,9 @@ struct YT_QuadCylinderTool
         if sideCount != sides do append notes ("sides " + (sides as string) + " -> " + (sideCount as string) + " (multiple of 8)")
         local rowCount = amin 1000 (amax 1 ((floor (heightSegs + 0.5)) as integer))
         if rowCount != heightSegs do append notes ("height segments -> " + (rowCount as string))
-        local chamferCount = amin 64 (amax 1 ((floor (chamferSegs + 0.5)) as integer))
-        if chamferCount != chamferSegs do append notes ("chamfer segments -> " + (chamferCount as string))
+        -- counted like the Chamfer modifier: 0 = one flat segment, n = n + 1 rows
+        local chamferCount = 1 + (amin 63 (amax 0 ((floor (chamferSegs + 0.5)) as integer)))
+        if chamferCount - 1 != chamferSegs do append notes ("chamfer segments -> " + ((chamferCount - 1) as string))
 
         if chamferTop and not capTop do (append notes "top chamfer needs the top cap -> off"; chamferTop = false)
         if chamferBottom and not capBottom do (append notes "bottom chamfer needs the bottom cap -> off"; chamferBottom = false)
@@ -288,7 +371,7 @@ struct YT_QuadCylinderTool
                 )
                 local requestedCount = chamferCount
                 while chamferCount > 1 and 2.0 * cr * (sin (45.0 / chamferCount)) < minEdge do chamferCount -= 1
-                if chamferCount != requestedCount do append notes ("chamfer segments -> " + (chamferCount as string) + " (too small)")
+                if chamferCount != requestedCount do append notes ("chamfer segments -> " + ((chamferCount - 1) as string) + " (too small)")
             )
         )
         if chamferEnds == 0 do cr = 0.0
@@ -302,30 +385,80 @@ struct YT_QuadCylinderTool
 
         local capRadiusTop = if chamferTop then r - cr else r
         local capRadiusBottom = if chamferBottom then r - cr else r
+
+        -- support loops: one ring on each side of the rim (or of both chamfer borders), loopInset away
+        local loopTop = 0.0
+        local loopBottom = 0.0
+        local wallLoopTop = 0.0
+        local wallLoopBottom = 0.0
+        if supportLoops == true do
+        (
+            local d = abs (loopInset as float)
+            if not (capTop or capBottom or semi) then append notes "support loops need a cap or a semi-cylinder -> no loops"
+            else if d < minEdge or d < minLoopFraction * r then
+                append notes "loop inset too small -> no loops"
+            else
+            (
+                local wallEnds = amax 1 ((if capTop then 1 else 0) + (if capBottom then 1 else 0))
+                local wallRoom = 0.25 * wallHeight / wallEnds
+                local capRoom = 0.25 * (amin capRadiusTop capRadiusBottom)
+                local wallD = amin d wallRoom
+                local capD = amin d capRoom
+                if wallD < d do append notes ("loop inset on the wall -> " + (wallD as string) + " (no room)")
+                if capD < d do append notes ("loop inset on the cap -> " + (capD as string) + " (no room)")
+                if capTop do wallLoopTop = wallD
+                if capBottom do wallLoopBottom = wallD
+                -- a semi-cylinder needs the ring at both ends, so the flat face rows match
+                if capTop or semi do loopTop = capD
+                if capBottom or semi do loopBottom = capD
+            )
+        )
+
         local ins = inset as float
         if ins < 0 do (append notes ("cap inset negative -> " + ((-ins) as string)); ins = -ins)
         local usesCapLayout = capTop or capBottom or semi
-        if ins > 0 and ins < amax (minInsetFraction * (amin capRadiusTop capRadiusBottom)) minEdge do
+        if ins > 0 and ins < amax (minInsetFraction * r) minEdge do
         (
             if usesCapLayout do append notes "cap inset too small -> 0 (no inset ring)"
             ins = 0.0
         )
-        local insetTop = amin ins ((1.0 - innerKeepFraction) * capRadiusTop)
-        local insetBottom = amin ins ((1.0 - innerKeepFraction) * capRadiusBottom)
+        local insetTop = amin ins ((1.0 - innerKeepFraction) * (capRadiusTop - loopTop))
+        local insetBottom = amin ins ((1.0 - innerKeepFraction) * (capRadiusBottom - loopBottom))
         if usesCapLayout and (amin insetTop insetBottom) < ins do
             append notes ("cap inset -> " + ((amin insetTop insetBottom) as string) + " (cap grid keeps 15% of the cap radius)")
 
         local gridRadius = r
         if usesCapLayout do
-            gridRadius = if ins > 0 then amin (capRadiusTop - insetTop) (capRadiusBottom - insetBottom) else amin capRadiusTop capRadiusBottom
+            gridRadius = if ins > 0 then amin (capRadiusTop - loopTop - insetTop) (capRadiusBottom - loopBottom - insetBottom) \
+                else amin (capRadiusTop - loopTop) (capRadiusBottom - loopBottom)
         local maxSides = amax 8 (8 * ((gridRadius * pi / (minEdge * 8)) as integer))
         if sideCount > maxSides do (sideCount = maxSides; append notes ("sides -> " + (sideCount as string) + " (cap cells too small)"))
+
+        -- slice support loop of a semi-cylinder: the plane y = -d next to the flat face, on the wall and the caps;
+        -- on the flat face itself the cap loop rings and the wall loop levels already run along its border
+        local sliceLoop = 0.0
+        if semi and loopTop > 0 do
+        (
+            local d = abs (loopInset as float)
+            local innerRadius = amin (capRadiusTop - loopTop) (capRadiusBottom - loopBottom)
+            local maxD = 0.25 * (amin (gridRadius / (sideCount / 8)) (innerRadius * (sin (360.0 / sideCount))))
+            if d > maxD do
+            (
+                d = maxD
+                append notes ("loop inset along the slice -> " + (formattedPrint d format:".4g") + " (no room)")
+            )
+            sliceLoop = d
+        )
 
         local resolved = YT_QuadCylinderParams radius:r height:h sides:sideCount heightSegs:rowCount \
             capTop:capTop capBottom:capBottom inset:(amax insetTop insetBottom) semi:semi chamferRadius:cr \
             chamferSegs:chamferCount chamferTop:chamferTop chamferBottom:chamferBottom \
             capRadiusTop:capRadiusTop capRadiusBottom:capRadiusBottom insetTop:insetTop insetBottom:insetBottom \
-            hasRing:(ins > 0)
+            hasRing:(ins > 0) loopTop:loopTop loopBottom:loopBottom wallLoopTop:wallLoopTop wallLoopBottom:wallLoopBottom \
+            sliceLoop:sliceLoop
+        local pivot = if (isKindOf pivotMode Number) and (bit.isFinite (pivotMode as float)) then (floor (pivotMode + 0.5)) as integer else 1
+        if pivot < 1 or pivot > 3 do (append notes ("pivotMode " + (pivot as string) + " -> 1 (bottom)"); pivot = 1)
+        resolved.pivotMode = pivot
         #(resolved, notes)
     ),
 
@@ -346,7 +479,14 @@ struct YT_QuadCylinderTool
         local wallBottom = if p.chamferBottom then cr else 0.0
         local wallTop = if p.chamferTop then p.height - cr else p.height
         local rows = p.heightSegs
-        for k = 0 to rows do append levels [r, (if k < rows then wallBottom + (wallTop - wallBottom) * k / rows else wallTop)]
+        -- support loops sit next to the wall ends; the height segments fill the rest
+        append levels [r, wallBottom]
+        local gridBottom = wallBottom + p.wallLoopBottom
+        local gridTop = wallTop - p.wallLoopTop
+        if p.wallLoopBottom > 0 do append levels [r, gridBottom]
+        for k = 1 to rows - 1 do append levels [r, gridBottom + (gridTop - gridBottom) * k / rows]
+        if p.wallLoopTop > 0 do append levels [r, gridTop]
+        append levels [r, wallTop]
         if p.chamferTop do for k = 1 to segs do
         (
             local phi = 90.0 * k / segs
@@ -449,13 +589,17 @@ struct YT_QuadCylinderTool
         local sinTable = for k = 0 to quarter collect cosTable[quarter - k + 1]
         local arcLength = #(0.0)
         for i = 1 to rowCount do append arcLength (arcLength[i] + (distance levels[i] levels[i + 1]))
-        local columnCount = 2 * g + 1 + (if p.hasRing then 2 else 0)
+        local columnCount = 2 * g + 1 + (if p.hasRing then 2 else 0) + (if p.loopTop > 0 then 2 else 0)
         local gridSide = 2 * g + 1
         local gridBase = (rowCount + 1) * sides
+        local flatBase = gridBase + 2 * gridSide * gridSide
         local layout = YT_QuadCylinderLayout sides:sides g:g height:p.height rowCount:rowCount hasRing:p.hasRing \
             capRadiusTop:p.capRadiusTop capRadiusBottom:p.capRadiusBottom insetTop:p.insetTop insetBottom:p.insetBottom \
-            columnCount:columnCount gridSide:gridSide gridBase:gridBase flatBase:(gridBase + 2 * gridSide * gridSide) \
-            cosTable:cosTable sinTable:sinTable profile:levels arcLength:arcLength
+            columnCount:columnCount gridSide:gridSide gridBase:gridBase flatBase:flatBase \
+            cosTable:cosTable sinTable:sinTable profile:levels arcLength:arcLength \
+            loopTop:p.loopTop loopBottom:p.loopBottom loopBase:(flatBase + (rowCount + 1) * columnCount) \
+            sliceLoop:(if isSemi then p.sliceLoop else 0.0) \
+            sliceBase:(flatBase + (rowCount + 1) * columnCount + 2 * sides)
         if isSemi do (layout.cutBottom = layout.getCutFractions false; layout.cutTop = layout.getCutFractions true)
 
         local vertexOfId = Dictionary #integer
@@ -465,6 +609,7 @@ struct YT_QuadCylinderTool
         local uvKeys = #()
         local faceIslands = #()
         local faceParts = #()
+        local faceKinds = #()
         fn addQuad keys uvs island part seamSide layout vertexOfId points quadIndices cornerUVs uvKeys faceIslands faceParts =
         (
             for c = 1 to 4 do
@@ -496,9 +641,28 @@ struct YT_QuadCylinderTool
                 local ub = ua + edgeLength
                 -- the vertex on the back seam gets its own UV vertex at the far end of the strip
                 local farSide = if (not isSemi) and (layout.wrapAngle (a + 1 - sides / 4)) == 0 then 1 else 0
-                addQuad #(layout.getWallKey i a, layout.getWallKey i (a + 1), layout.getWallKey (i + 1) (a + 1), layout.getWallKey (i + 1) a) \
-                    #([ua, arcLength[i + 1]], [ub, arcLength[i + 1]], [ub, arcLength[i + 2]], [ua, arcLength[i + 2]]) 1 part #(0, farSide, farSide, 0) \
-                    layout vertexOfId points quadIndices cornerUVs uvKeys faceIslands faceParts
+                local keys = #(layout.getWallKey i a, layout.getWallKey i (a + 1), layout.getWallKey (i + 1) (a + 1), layout.getWallKey (i + 1) a)
+                if layout.hasSliceLoop() and (a == firstAngle or a == sides - 1) then
+                (
+                    -- next to the flat face: the loop column at the plane y = -sliceLoop, u measured from the cut
+                    for quad in layout.getSliceLoopQuads keys do
+                    (
+                        local uvs = for key in quad collect
+                        (
+                            local u = if key[1] == 5 then (if key[3] == 0 then layout.sliceLoop else (sides / 2) * edgeLength - layout.sliceLoop)
+                                else if key[3] == 0 then (sides / 2) * edgeLength else (key[3] - sides / 2) * edgeLength
+                            [u, arcLength[key[2] + 1]]
+                        )
+                        addQuad quad uvs 1 part noSeam layout vertexOfId points quadIndices cornerUVs uvKeys faceIslands faceParts
+                        append faceKinds (if rowKind == 1 then 3 else 5)
+                    )
+                )
+                else
+                (
+                    addQuad keys #([ua, arcLength[i + 1]], [ub, arcLength[i + 1]], [ub, arcLength[i + 2]], [ua, arcLength[i + 2]]) 1 part #(0, farSide, farSide, 0) \
+                        layout vertexOfId points quadIndices cornerUVs uvKeys faceIslands faceParts
+                    append faceKinds (if rowKind == 1 then 3 else 5)
+                )
             )
         )
 
@@ -529,16 +693,26 @@ struct YT_QuadCylinderTool
                     (
                         local gridA = gridOfAngle[(layout.wrapAngle a) + 1]
                         local gridB = gridOfAngle[(layout.wrapAngle (a + 1)) + 1]
-                        append cells #(layout.getWallKey ringLevel a, layout.getWallKey ringLevel (a + 1),
+                        append cells #(layout.getRimKey a isTop, layout.getRimKey (a + 1) isTop,
                             layout.getGridKey (gridB.x as integer) (gridB.y as integer) isTop,
                             layout.getGridKey (gridA.x as integer) (gridA.y as integer) isTop)
                     )
                 )
+                -- support loop band between the rim and the loop ring
+                if layout.hasLoop isTop do
+                    for a = firstAngle to sides - 1 do
+                        append cells #(layout.getWallKey ringLevel a, layout.getWallKey ringLevel (a + 1),
+                            layout.getRimKey (a + 1) isTop, layout.getRimKey a isTop)
+                -- with a slice loop the cells on the cut line get the loop line y = -sliceLoop and a band
+                local quads = #()
                 for cell in cells do
+                    if layout.hasSliceLoop() then join quads (layout.getSliceLoopQuads cell) else append quads cell
+                for cell in quads do
                 (
                     local keys = if isTop then cell else #(cell[1], cell[4], cell[3], cell[2])
                     local uvs = for key in keys collect (local v = layout.getKeyPoint key; if isTop then [v.x, v.y] else [v.x, -v.y])
                     addQuad keys uvs island part noSeam layout vertexOfId points quadIndices cornerUVs uvKeys faceIslands faceParts
+                    append faceKinds (if isTop then 1 else 2)
                 )
             )
         )
@@ -564,11 +738,12 @@ struct YT_QuadCylinderTool
                 local keys = #(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1])
                 local uvs = for key in keys collect (local v = layout.getKeyPoint key; [-v.x, v.z])
                 addQuad keys uvs 4 6 noSeam layout vertexOfId points quadIndices cornerUVs uvKeys faceIslands faceParts
+                append faceKinds 4
             )
         )
 
         packIslandsUV cornerUVs faceIslands
-        #(points, quadIndices, cornerUVs, uvKeys, faceIslands, faceParts)
+        #(points, quadIndices, cornerUVs, uvKeys, faceIslands, faceParts, faceKinds)
     ),
 
     -- mesh ------------------------------------------------------------------
@@ -582,6 +757,10 @@ struct YT_QuadCylinderTool
         local uvKeys = cylinderData[4]
         local faceIslands = cylinderData[5]
         local faceParts = cylinderData[6]
+        local faceKinds = cylinderData[7]
+        -- pivot: 1 bottom, 2 centre, 3 top
+        local zShift = if p.pivotMode == 2 then p.height / 2.0 else if p.pivotMode == 3 then p.height else 0.0
+        if zShift != 0 do for i = 1 to points.count do points[i] = points[i] - [0, 0, zShift]
         local quadCount = faceIslands.count
 
         -- texture vertices: one per (vertex, island, seam side)
@@ -593,7 +772,6 @@ struct YT_QuadCylinderTool
             if hasDictValue uvVertexOfKey key then uvVertexOfKey[key]
             else (append uvVertices cornerUVs[m]; uvVertexOfKey[key] = uvVertices.count; uvVertices.count)
         )
-        local materialOfIsland = #(3, 1, 2, 4)
         local triangles = #()
         local uvTriangles = #()
         triangles.count = uvTriangles.count = 2 * quadCount
@@ -620,7 +798,7 @@ struct YT_QuadCylinderTool
             local isFirstHalf = (mod f 2) == 1
             setTVFace cylinderMesh f uvTriangles[f]
             setFaceSmoothGroup cylinderMesh f (bit.shift 1 (faceParts[quadIndex] - 1))
-            setFaceMatID cylinderMesh f materialOfIsland[faceIslands[quadIndex]]
+            setFaceMatID cylinderMesh f p.matIdTable[faceKinds[quadIndex]]
             setEdgeVis cylinderMesh f 1 isFirstHalf
             setEdgeVis cylinderMesh f 2 true
             setEdgeVis cylinderMesh f 3 (not isFirstHalf)
@@ -636,10 +814,40 @@ struct YT_QuadCylinderTool
         meshCache[cacheKey]
     ),
 
-    -- plugin entry: any parameter values -> #(mesh copy, notes)
-    fn buildCylinderMesh radius height sides heightSegs capTop capBottom inset semi chamferRadius chamferSegs chamferTop chamferBottom =
+    -- shared default pattern (PRINCIPLES.md section 14): top, bottom, wall, slice, chamfer, chamfer corner
+    defaultMatIds = #(1, 2, 3, 4, 5, 6),
+    matIdLabels = #("top", "bottom", "wall", "slice", "chamfer", "chamfer corner"),
+
+    -- any value -> 6 valid IDs (1..65535); undefined = material IDs off (all 1)
+    fn getMatIdTable ids notes =
     (
-        local resolved = resolveParams radius height sides heightSegs capTop capBottom inset semi chamferRadius chamferSegs chamferTop chamferBottom
+        if not (isKindOf ids Array) then #(1, 1, 1, 1, 1, 1)
+        else for i = 1 to 6 collect
+        (
+            local v = if i <= ids.count then ids[i] else defaultMatIds[i]
+            if not (isKindOf v Number) or not (bit.isFinite (v as float)) then
+            (
+                append notes ("material ID " + matIdLabels[i] + " is not a number -> " + (defaultMatIds[i] as string))
+                defaultMatIds[i]
+            )
+            else
+            (
+                local id = amin 65535 (amax 1 ((floor (v + 0.5)) as integer))
+                if id != v do append notes ("material ID " + matIdLabels[i] + " -> " + (id as string))
+                id
+            )
+        )
+    ),
+
+    -- plugin entry: any parameter values -> #(mesh copy, notes)
+    -- chamferSegs: 0 = flat, n = n + 1 rounded segments (Chamfer modifier)
+    -- matIdTable: IDs of the parts #(top, bottom, wall, slice, chamfer, chamfer corner), or undefined = all ID 1
+    fn buildCylinderMesh radius height sides heightSegs capTop capBottom inset semi chamferRadius chamferSegs chamferTop chamferBottom \
+        supportLoops:false loopInset:0.0 pivotMode:1 matIdTable:#(1, 2, 3, 4, 5, 6) =
+    (
+        local resolved = resolveParams radius height sides heightSegs capTop capBottom inset semi chamferRadius chamferSegs \
+            chamferTop chamferBottom supportLoops:supportLoops loopInset:loopInset pivotMode:pivotMode
+        resolved[1].matIdTable = getMatIdTable matIdTable resolved[2]
         lastNotes = resolved[2]
         #(copy (getCachedMesh resolved[1]), resolved[2])
     )
@@ -647,14 +855,20 @@ struct YT_QuadCylinderTool
 
 YT_QuadCylinderCore = YT_QuadCylinderTool()
 
+-- reloading the script while the Modify panel is open can leave the rollouts drawn with a stale layout
+-- (clipped spinners): the panel is closed while the plugin is redefined and opened again at the end of the file
+global YT_QuadPrimitivesReopenModify = try (getCommandPanelTaskMode() == #modify) catch false
+if YT_QuadPrimitivesReopenModify do try (max create mode) catch ()
+
 plugin simpleObject YT_QuadCylinder
     name:"QuadCylinder"
     classID:#(0x3c71a2d5, 0x6e09b4f3)
     category:"YT_Tools"
-    version:1
+    version:2
 (
     local isFixingSides = false
     local adjustNotes = #()
+    local quadCount = 0
 
     parameters main rollout:params
     (
@@ -662,14 +876,7 @@ plugin simpleObject YT_QuadCylinder
         height type:#worldUnits default:2.0 ui:spnHeight
         sides type:#integer default:16 ui:spnSides
         heightSegs type:#integer default:4 ui:spnHeightSegs
-        capTop type:#boolean default:true ui:chkCapTop
-        capBottom type:#boolean default:true ui:chkCapBottom
-        capInset type:#worldUnits default:0.2 ui:spnInset
         semi type:#boolean default:false ui:chkSemi
-        chamferRadius type:#worldUnits default:0.1 ui:spnChamferRadius
-        chamferSegs type:#integer default:3 ui:spnChamferSegs
-        chamferTop type:#boolean default:false ui:chkChamferTop
-        chamferBottom type:#boolean default:false ui:chkChamferBottom
 
         on sides set value do
         (
@@ -681,36 +888,151 @@ plugin simpleObject YT_QuadCylinder
         )
     )
 
-    rollout params "QuadCylinder v1.1.0"
+    parameters capsBlock rollout:rltCaps
     (
-        group "Size"
-        (
-            spinner spnRadius "Radius:" type:#worldunits range:[0, 1e9, 1.0]
-            spinner spnHeight "Height:" type:#worldunits range:[-1e9, 1e9, 2.0]
-            spinner spnSides "Sides:" type:#integer range:[8, 1024, 16] scale:8
-            label lblSides "multiple of 8" align:#right
-            spinner spnHeightSegs "Height segs:" type:#integer range:[1, 1000, 4]
-            checkbox chkSemi "Semi-cylinder"
-        )
-        group "Caps"
-        (
-            checkbox chkCapTop "Top cap" across:2
-            checkbox chkCapBottom "Bottom cap"
-            spinner spnInset "Cap inset:" type:#worldunits range:[0, 1e9, 0.2]
-        )
-        group "Chamfer / fillet"
-        (
-            checkbox chkChamferTop "Top" across:2
-            checkbox chkChamferBottom "Bottom"
-            spinner spnChamferRadius "Radius:" type:#worldunits range:[0, 1e9, 0.1]
-            spinner spnChamferSegs "Segments:" type:#integer range:[1, 64, 3]
-            label lblChamferHint "1 = flat chamfer, 2+ = fillet" align:#right
-        )
-        label lblAdjusted "" align:#left
-        edittext edtNotes "" height:70 readOnly:true labelOnTop:true
+        capTop type:#boolean default:true ui:chkCapTop
+        capBottom type:#boolean default:true ui:chkCapBottom
+        capInset type:#worldUnits default:0.2 ui:spnInset
+    )
+
+    parameters chamferBlock rollout:rltChamfer
+    (
+        chamferTop type:#boolean default:false ui:chkChamferTop
+        chamferBottom type:#boolean default:false ui:chkChamferBottom
+        chamferRadius type:#worldUnits default:0.1 ui:spnChamferRadius
+        chamferSegs type:#integer default:3 ui:spnChamferSegs
+    )
+
+    parameters loopsBlock rollout:rltLoops
+    (
+        supportLoops type:#boolean default:false ui:chkSupportLoops
+        loopInset type:#worldUnits default:0.02 ui:spnLoopInset
+    )
+
+    parameters pivotBlock rollout:rltPivot
+    (
+        pivotMode type:#integer default:1 ui:rdoPivot
+    )
+
+    parameters idsBlock rollout:rltIds
+    (
+        matIds type:#boolean default:true ui:chkMatIds
+        matIdTop type:#integer default:1 ui:spnIdTop
+        matIdBottom type:#integer default:2 ui:spnIdBottom
+        matIdWall type:#integer default:3 ui:spnIdWall
+        matIdSlice type:#integer default:4 ui:spnIdSlice
+        matIdChamfer type:#integer default:5 ui:spnIdChamfer
+    )
+
+    rollout params "QuadCylinder v1.2.0"
+    (
+        spinner spnRadius "Radius:" type:#worldunits range:[0, 1e9, 1.0]
+        spinner spnHeight "Height:" type:#worldunits range:[-1e9, 1e9, 2.0]
+        spinner spnSides "Sides:" type:#integer range:[8, 1024, 16] scale:8
+        label lblSides "multiple of 8" align:#right
+        spinner spnHeightSegs "Height segs:" type:#integer range:[1, 1000, 4]
+        checkbox chkSemi "Semi-cylinder"
+        label lblQuadCount "" align:#left
         hyperLink lnkAuthor "by YT" address:"https://github.com/YegorTsyba/3dsMax-Scripts" across:3 align:#left offset:[0,6] color:(color 150 150 150) hoverColor:(color 210 210 210) visitedColor:(color 150 150 150)
         hyperLink lnkArtStation "ArtStation" address:"https://www.artstation.com/yegortsyba" align:#center offset:[-8,6] color:(color 90 170 255) hoverColor:(color 150 205 255) visitedColor:(color 90 170 255)
         hyperLink lnkDonate "♥ Donate" address:"https://github.com/YegorTsyba/3dsMax-Scripts/blob/main/DONATE.md" align:#right offset:[0,6] color:(color 255 105 135) hoverColor:(color 255 160 180) visitedColor:(color 255 105 135)
+
+        fn refresh = (lblQuadCount.text = "Quads: " + (quadCount as string))
+        on params open do try (refresh()) catch ()
+    )
+
+    rollout rltCaps "Caps"
+    (
+        checkbox chkCapTop "Top" across:2
+        checkbox chkCapBottom "Bottom"
+        spinner spnInset "Cap inset:" type:#worldunits range:[0, 1e9, 0.2]
+        label lblInset "0 = no inset ring" align:#right
+
+        fn refresh = (spnInset.enabled = capTop or capBottom or semi)
+        on rltCaps open do try (refresh()) catch ()
+    )
+
+    rollout rltChamfer "Chamfer"
+    (
+        checkbox chkChamferTop "Top" across:2
+        checkbox chkChamferBottom "Bottom"
+        spinner spnChamferRadius "Radius:" type:#worldunits range:[0, 1e9, 0.1]
+        spinner spnChamferSegs "Segments:" type:#integer range:[0, 63, 3]
+        label lblChamferHint "segs 0 = flat" align:#right
+
+        fn refresh =
+        (
+            chkChamferTop.enabled = capTop
+            chkChamferBottom.enabled = capBottom
+            local isOn = (chamferTop and capTop) or (chamferBottom and capBottom)
+            spnChamferRadius.enabled = isOn
+            spnChamferSegs.enabled = isOn and chamferRadius > 0
+        )
+        on rltChamfer open do try (refresh()) catch ()
+    )
+
+    rollout rltLoops "Support loops" rolledUp:true
+    (
+        checkbox chkSupportLoops "Support loops (subdivision)"
+        spinner spnLoopInset "Loop inset:" type:#worldunits range:[0, 1e9, 0.02]
+        label lblLoopsHint "cap rims and slice border" align:#right
+
+        fn refresh =
+        (
+            local hasRim = capTop or capBottom or semi
+            chkSupportLoops.enabled = hasRim
+            spnLoopInset.enabled = hasRim and supportLoops
+        )
+        on rltLoops open do try (refresh()) catch ()
+        on chkSupportLoops changed value do try (refresh()) catch ()
+    )
+
+    rollout rltPivot "Pivot" rolledUp:true
+    (
+        radiobuttons rdoPivot "" labels:#("Bottom", "Centre", "Top") columns:3 align:#left
+    )
+
+    rollout rltIds "Material IDs" rolledUp:true
+    (
+        checkbox chkMatIds "Material IDs by part"
+        spinner spnIdTop "Top:" type:#integer range:[1, 65535, 1]
+        spinner spnIdBottom "Bottom:" type:#integer range:[1, 65535, 2]
+        spinner spnIdWall "Wall:" type:#integer range:[1, 65535, 3]
+        spinner spnIdSlice "Slice:" type:#integer range:[1, 65535, 4]
+        spinner spnIdChamfer "Chamfer:" type:#integer range:[1, 65535, 5]
+        label lblIdsOff "off: all faces ID 1" align:#right
+        button btnResetIds "Reset" width:100
+
+        -- a spinner is enabled only when its part is built
+        fn refresh =
+        (
+            spnIdTop.enabled = matIds and capTop
+            spnIdBottom.enabled = matIds and capBottom
+            spnIdWall.enabled = matIds
+            spnIdSlice.enabled = matIds and semi
+            spnIdChamfer.enabled = matIds and chamferRadius > 0 and ((chamferTop and capTop) or (chamferBottom and capBottom))
+            btnResetIds.enabled = matIds
+        )
+        on rltIds open do try (refresh()) catch ()
+        on chkMatIds changed value do try (refresh()) catch ()
+        on btnResetIds pressed do
+        (
+            undo "Reset material IDs" on
+            (
+                local ids = YT_QuadCylinderCore.defaultMatIds
+                matIdTop = ids[1]
+                matIdBottom = ids[2]
+                matIdWall = ids[3]
+                matIdSlice = ids[4]
+                matIdChamfer = ids[5]
+            )
+        )
+    )
+
+    rollout rltNotes "Notes" rolledUp:true
+    (
+        label lblAdjusted "" align:#left
+        edittext edtNotes "" height:70 readOnly:true labelOnTop:true
 
         fn getWrappedLines noteText maxChars =
         (
@@ -737,17 +1059,32 @@ plugin simpleObject YT_QuadCylinder
                 for line in (getWrappedLines note 24) do text += line + "\r\n"
             edtNotes.text = text
         )
-        on params open do try (showNotes()) catch ()
+        on rltNotes open do try (showNotes()) catch ()
     )
+
+    -- keeps every open rollout in step with the parameters (disabled states, quad count, notes)
+    fn refreshPanel =
+    (
+        try (if params.open do params.refresh()) catch ()
+        try (if rltCaps.open do rltCaps.refresh()) catch ()
+        try (if rltChamfer.open do rltChamfer.refresh()) catch ()
+        try (if rltLoops.open do rltLoops.refresh()) catch ()
+        try (if rltIds.open do rltIds.refresh()) catch ()
+        try (if rltNotes.open do rltNotes.showNotes()) catch ()
+    )
+
 
     on buildMesh do
     (
+        local idTable = if matIds then #(matIdTop, matIdBottom, matIdWall, matIdSlice, matIdChamfer, 6) else undefined
         local result = try (YT_QuadCylinderCore.buildCylinderMesh radius height sides heightSegs capTop capBottom \
-                capInset semi chamferRadius chamferSegs chamferTop chamferBottom) \
+                capInset semi chamferRadius chamferSegs chamferTop chamferBottom \
+                supportLoops:supportLoops loopInset:loopInset pivotMode:pivotMode matIdTable:idTable) \
             catch (YT_QuadCylinderCore.lastError = getCurrentException(); #(trimesh(), #("Unexpected error: " + YT_QuadCylinderCore.lastError)))
         adjustNotes = result[2]
         mesh = result[1]
-        try (if params.open do params.showNotes()) catch ()
+        quadCount = mesh.numfaces / 2
+        refreshPanel()
     )
 
     tool create
@@ -764,3 +1101,5 @@ plugin simpleObject YT_QuadCylinder
         )
     )
 )
+
+if YT_QuadPrimitivesReopenModify do (YT_QuadPrimitivesReopenModify = false; try (max modify mode) catch ())
