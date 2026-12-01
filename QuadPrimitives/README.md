@@ -58,8 +58,12 @@ Scenes with these objects need the scripts loaded, like any scripted plugin.
 
 ## Parameters
 
-Size and segments sit in the first rollout. Then **Caps** / **Parts**, **Chamfer**, and the closed rollouts
-**Support loops**, **Pivot**, **Surface**, **Material IDs**, **Notes**.
+Size and segments sit in the first rollout. Then **Caps** / **Parts**, **Chamfer**, and the rollouts
+**Support loops**, **Pivot**, **Surface**, **Material IDs**, **Notes** (closed by default, open below).
+
+| QuadSphere | QuadCylinder | QuadCapsule | QuadBox | QuadLens |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="images/panel_quadsphere.png" width="170" alt="QuadSphere Modify panel"> | <img src="images/panel_quadcylinder.png" width="170" alt="QuadCylinder Modify panel"> | <img src="images/panel_quadcapsule.png" width="170" alt="QuadCapsule Modify panel"> | <img src="images/panel_quadbox.png" width="170" alt="QuadBox Modify panel"> | <img src="images/panel_quadlens.png" width="170" alt="QuadLens Modify panel"> |
 
 | Primitive | Main parameters |
 |---|---|
