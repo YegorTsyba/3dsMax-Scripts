@@ -8,8 +8,8 @@ Pure MAXScript: no plugins, no DLLs.
 
 | | |
 |---|---|
-| **Version** | 1.4.0 (2026-12-01) |
-| **Download** | **[QuadPrimitives_v1.4.0.zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.0/QuadPrimitives_v1.4.0.zip)** (all five scripts) |
+| **Version** | 1.4.1 (2026-12-02) |
+| **Download** | **[QuadPrimitives_v1.4.1.zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.1/QuadPrimitives_v1.4.1.zip)** (all five scripts) |
 | **3ds Max** | 2024 and newer |
 | **Where** | Create > Geometry > **YT_Tools** |
 | **License** | free for personal and commercial use |
@@ -48,7 +48,7 @@ Quad Primitives are all quads, so TurboSmooth, edge loops and UVs behave.
 
 ## Install
 
-1. [Download the zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.0/QuadPrimitives_v1.4.0.zip),
+1. [Download the zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.1/QuadPrimitives_v1.4.1.zip),
    or single `.ms` files from this folder.
 2. Drag the `.ms` files into a 3ds Max viewport (or **Scripting > Run Script**). Each file works on its own.
 3. **Create > Geometry > YT_Tools**.

@@ -21,7 +21,7 @@ gratefully accepted and help its development.
 
 | Tool | What it does | Version | 3ds Max | Agent skill |
 |---|---|---|---|---|
-| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere`, `QuadCylinder`, `QuadCapsule`, `QuadBox`, `QuadLens`: all quads, ready UVs, chamfers, support loops, material IDs by part | 1.4.0 · [zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.0/QuadPrimitives_v1.4.0.zip) | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
+| **[Quad Primitives](QuadPrimitives/)** | `QuadSphere`, `QuadCylinder`, `QuadCapsule`, `QuadBox`, `QuadLens`: all quads, ready UVs, chamfers, support loops, material IDs by part | 1.4.1 · [zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.1/QuadPrimitives_v1.4.1.zip) | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
 
 [![Quad Primitives: QuadSphere, QuadCapsule, QuadCylinder, QuadBox and QuadLens, all quads](QuadPrimitives/images/hero_all.png)](QuadPrimitives/)
 

@@ -5,7 +5,7 @@ description: Create all-quad spheres, hemispheres, cylinders, tubes, semi-cylind
 
 # Quad Primitives (YT_QuadSphere, YT_QuadCylinder, YT_QuadCapsule, YT_QuadBox, YT_QuadLens)
 
-Five scripted objects for 3ds Max 2024+, version 1.4.0. Every face is a quad, UVs are on channel 1 inside 0..1,
+Five scripted objects for 3ds Max 2024+, version 1.4.1. Every face is a quad, UVs are on channel 1 inside 0..1,
 and values that do not fit are adjusted instead of breaking the mesh.
 Source: https://github.com/YegorTsyba/3dsMax-Scripts/tree/main/QuadPrimitives
 
