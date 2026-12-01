@@ -177,7 +177,7 @@ if YT_QuadLensCore != undefined do
     local core = YT_QuadLensCore
 
     -- resolve
-    yt_check "version is 1.4.0" (core.version == "1.4.0")
+    yt_check "version is 1.4.1" (core.version == "1.4.1")
     yt_check "sides snap: 13 -> 16, 1 -> 8, 2000 -> 256, NaN -> 32" \
         (core.getSnappedSides 13 == 16 and core.getSnappedSides 1 == 8 and core.getSnappedSides 2000 == 256 \
          and core.getSnappedSides YT_NaN == 32)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 - 2026-12-02
+
+- **QuadSphere 1.2.1, QuadLens 1.4.1:** the Pivot options are listed in one column, so "Sphere centre" and
+  "Lens centre" are no longer cut off in the panel.
+
 ## 1.4.0 - 2026-12-01
 
 All primitives follow the new shared rules in [PRINCIPLES.md](../PRINCIPLES.md) (sections 11-14).

@@ -1,5 +1,5 @@
 ﻿/*  ==========================================================================
-    QuadSphere  v1.2.0  (2026-12-01)
+    QuadSphere  v1.2.1  (2026-12-02)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -46,7 +46,7 @@ struct YT_QuadSphereParams (radius, segs, isHemisphere, balance, isSmooth, hasCa
 struct YT_QuadSphereTool
 (
     toolName = "QuadSphere",
-    version = "1.2.0",
+    version = "1.2.1",
     authorUrl = "https://www.artstation.com/yegortsyba",
     maxSegments = 64,
     defaultSegments = 8,
@@ -786,7 +786,7 @@ plugin simpleObject YT_QuadSphere
     -- spheres saved with v1 had an open hemisphere
     on update do if version == 1 do capBottom = false
 
-    rollout params "QuadSphere v1.2.0"
+    rollout params "QuadSphere v1.2.1"
     (
         spinner spnRadius "Radius:" type:#worldunits range:[0, 1e9, 1.0]
         spinner spnSegments "Segments:" type:#integer range:[2, 64, 8] scale:2
@@ -843,7 +843,7 @@ plugin simpleObject YT_QuadSphere
 
     rollout rltPivot "Pivot" rolledUp:true
     (
-        radiobuttons rdoPivot "" labels:#("Bottom", "Centre", "Top", "Sphere centre") columns:2 align:#left
+        radiobuttons rdoPivot "" labels:#("Bottom", "Centre", "Top", "Sphere centre") columns:1 align:#left
     )
 
     rollout rltSurface "Surface" rolledUp:true

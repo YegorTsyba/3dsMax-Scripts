@@ -1,5 +1,5 @@
 ﻿/*  ==========================================================================
-    QuadLens  v1.4.0  (2026-12-01)
+    QuadLens  v1.4.1  (2026-12-02)
 
     Author  : Yegor Tsyba
     Web     : https://www.artstation.com/yegortsyba
@@ -361,7 +361,7 @@ struct YT_QuadLensLayout
 struct YT_QuadLensTool
 (
     toolName = "QuadLens",
-    version = "1.4.0",
+    version = "1.4.1",
     authorUrl = "https://www.artstation.com/yegortsyba",
     minSize = 1e-4,
     maxAbsValue = 1e9,
@@ -1266,7 +1266,7 @@ plugin simpleObject YT_QuadLens
         matIdChamfer type:#integer default:5 ui:spnIdChamfer
     )
 
-    rollout params "QuadLens v1.4.0"
+    rollout params "QuadLens v1.4.1"
     (
         group "Outline"
         (
@@ -1411,7 +1411,7 @@ plugin simpleObject YT_QuadLens
 
     rollout rltPivot "Pivot" rolledUp:true
     (
-        radiobuttons rdoPivot "" labels:#("Bottom", "Centre", "Top", "Lens centre") columns:2 align:#left
+        radiobuttons rdoPivot "" labels:#("Bottom", "Centre", "Top", "Lens centre") columns:1 align:#left
     )
 
     rollout rltSurface "Surface" rolledUp:true

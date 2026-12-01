@@ -93,7 +93,7 @@ if YT_QuadSphereCore != undefined do
     local core = YT_QuadSphereCore
 
     -- math
-    yt_check "version is 1.2.0" (core.version == "1.2.0")
+    yt_check "version is 1.2.1" (core.version == "1.2.1")
     yt_check "getSign (-5) / 0 / 3" (core.getSign (-5) == -1 and core.getSign 0 == 0 and core.getSign 3 == 1)
     yt_check "bilinear corner s=1 t=1 is c11" ((core.getBilinearPoint [0, 0] [1, 0] [2, 3] [0, 1] 1.0 1.0) == [2, 3])
     yt_check "bilinear centre of unit square" ((core.getBilinearPoint [0, 0] [1, 0] [1, 1] [0, 1] 0.5 0.5) == [0.5, 0.5])
