@@ -22,8 +22,11 @@ gratefully accepted and help its development.
 | Tool | What it does | Version | 3ds Max | Agent skill |
 |---|---|---|---|---|
 | **[Quad Primitives](QuadPrimitives/)** | `QuadSphere`, `QuadCylinder`, `QuadCapsule`, `QuadBox`, `QuadLens`: all quads, ready UVs, chamfers, support loops, material IDs by part | 1.4.1 · [zip](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/QuadPrimitives-v1.4.1/QuadPrimitives_v1.4.1.zip) | 2024+ | [yt-quad-primitives](skills/yt-quad-primitives/SKILL.md) |
+| **[Randomize Wire Color 3](RandomizeWireColor/)** | Random wire colors spread evenly: 10 palettes + custom range, one color per object / instance / group / layer / material, one-button object-color viewport, Quick command for a hotkey | 3.0.0 · [mzp](https://github.com/YegorTsyba/3dsMax-Scripts/releases/download/RandomizeWireColor-v3.0.0/YT_RandomizeWireColor_v3.0.0.mzp) | 2018+ | [yt-randomize-wire-color](skills/yt-randomize-wire-color/SKILL.md) |
 
 [![Quad Primitives: QuadSphere, QuadCapsule, QuadCylinder, QuadBox and QuadLens, all quads](QuadPrimitives/images/hero_all.png)](QuadPrimitives/)
+
+[![Randomize Wire Color 3: 10 palettes on an industrial robot model](RandomizeWireColor/images/palettes.png)](RandomizeWireColor/)
 
 ---
 

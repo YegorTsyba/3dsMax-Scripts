@@ -1,0 +1,4 @@
+name "YT_RandomizeWireColor"
+version 3.0
+extract to "$userScripts\YegorTsyba\YT_RandomizeWireColor"
+run "$userScripts\YegorTsyba\YT_RandomizeWireColor\YT_RandomizeWireColor.mcr"
